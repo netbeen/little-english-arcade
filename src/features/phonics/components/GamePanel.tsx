@@ -1,3 +1,4 @@
+import { LevelPicker } from './LevelPicker';
 import { constructionProgress } from '../construction';
 import { lessons, themes, wordByText } from '../curriculum';
 import type { GameController, Snapshot } from '../controller';
@@ -29,6 +30,27 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
         <p>Parent Space can help recover saved data.</p>
       </div>
     );
+  if (phase === 'levels') return <LevelPicker state={state} controller={controller} />;
+  if (phase === 'driving')
+    return (
+      <>
+        <span className="mode-pill">ROAD OPEN</span>
+        <h2>Here comes our delivery truck!</h2>
+        <p>Thanks for clearing the road, little builder.</p>
+      </>
+    );
+  if (phase === 'celebrating')
+    return (
+      <>
+        <span className="mode-pill">LEVEL COMPLETE</span>
+        <h2>Hooray! You cleared the road!</h2>
+        <div className="round-friends" aria-hidden="true">
+          🐰 🐻 🐼 🦊
+        </div>
+        <p>20 jobs done. Our friends can go through!</p>
+        <p>Next, you can choose another adventure.</p>
+      </>
+    );
   if (phase === 'home')
     return (
       <>
@@ -52,23 +74,19 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
         </div>
         <button className="primary" onClick={() => void controller.start()}>
           <kbd>Enter</kbd>
-          {session
+          {session?.roundActive && session.points < 20
             ? 'Continue our adventure'
-            : `Start a ${progress.settings.minutes}-minute adventure`}
+            : 'Choose an adventure'}
         </button>
-        <p>
-          {!progress.calibrated && progress.settings.placement
-            ? 'First, let’s try six words to find a comfy starting point.'
-            : 'Take your time. Press Space to hear a word again.'}
-        </p>
+        <p>Pick any level. Take your time. There is no race.</p>
       </>
     );
   if (phase === 'ended')
     return (
       <>
         <span className="mode-pill">TODAY’S LITTLE ADVENTURE</span>
-        <h2>All parked. Time for a break!</h2>
-        <p>Thanks for helping, little builder.</p>
+        <h2>Let’s check with a grown-up</h2>
+        <p>Your road and your progress are safe.</p>
         <div className="results">
           <div className="result-tile">
             <b>{session?.points ?? 0}</b>
@@ -88,14 +106,16 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
             <span key={word}>{word}</span>
           ))}
         </div>
-        <p>A grown-up can plan your next adventure in Parent Space.</p>
+        <button className="primary" onClick={controller.openParent}>
+          <kbd>Enter</kbd>Ask a grown-up to continue
+        </button>
       </>
     );
   if (phase === 'paused')
     return (
       <div className="hold-message">
         <h2>A quiet little moment</h2>
-        <p>The session clock keeps going.</p>
+        <p>Your progress is saved. Resume whenever you are ready.</p>
         <p>
           <kbd>Enter</kbd> or <kbd>Esc</kbd> to continue
         </p>
@@ -186,7 +206,12 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
 
 export function LearningSidebar({ state }: { state: Snapshot }) {
   const session = state.progress.session;
-  const lesson = lessons[session?.lesson ?? state.progress.settings.lesson];
+  const lesson =
+    lessons[
+      state.phase === 'levels'
+        ? state.selectedLevel
+        : (session?.lesson ?? state.progress.settings.lesson)
+    ];
   return (
     <aside className="sidebar">
       <div className="eyebrow">PLAYROOM / 01</div>

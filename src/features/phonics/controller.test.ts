@@ -1,3 +1,4 @@
+import { solveParentChallenge } from './parentGate';
 import { describe, expect, it } from 'vitest';
 import { GameController } from './controller';
 import { initialProgress, type Progress } from './model';
@@ -38,6 +39,9 @@ class TestAudio implements AudioPort {
       });
     return Promise.resolve(this.available);
   }
+  celebrate() {
+    return Promise.resolve(this.available);
+  }
   effect(correct: boolean) {
     this.effects.push(correct);
   }
@@ -48,6 +52,10 @@ class TestAudio implements AudioPort {
 }
 const flush = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve();
+};
+const startRound = async (controller: GameController) => {
+  await controller.start();
+  if (controller.getSnapshot().phase === 'levels') await controller.start();
 };
 function setup() {
   const repository = new MemoryRepository();
@@ -74,7 +82,7 @@ describe('controller async contracts', () => {
   it('does not start the clock when no English audio is available', async () => {
     const { audio, controller } = setup();
     audio.available = false;
-    await controller.start();
+    await startRound(controller);
     expect(controller.getSnapshot().phase).toBe('audio-error');
     expect(controller.getSnapshot().progress.session).toBeNull();
   });
@@ -82,13 +90,16 @@ describe('controller async contracts', () => {
     const { controller } = setup();
     await Promise.all([controller.start(), controller.start()]);
     await flush();
+    expect(controller.getSnapshot().phase).toBe('levels');
+    await controller.start();
+    await flush();
     expect(controller.getSnapshot().phase).toBe('answering');
     expect(controller.getSnapshot().progress.session!.endAt).toBe(301000);
   });
   it('ignores submit until speech has completed', async () => {
     const { audio, controller } = setup();
     audio.deferred = true;
-    await controller.start();
+    await startRound(controller);
     await controller.submit();
     expect(controller.getSnapshot().progress.events).toHaveLength(0);
     audio.pending?.(true);
@@ -98,7 +109,7 @@ describe('controller async contracts', () => {
   it('invalidates an unfinished audio callback when Parent Space opens', async () => {
     const { audio, controller } = setup();
     audio.deferred = true;
-    await controller.start();
+    await startRound(controller);
     controller.openParent();
     await flush();
     expect(controller.getSnapshot().parentOpen).toBe(true);
@@ -108,7 +119,7 @@ describe('controller async contracts', () => {
   it('expiry during speech cannot revive answering', async () => {
     const { audio, controller, setTime } = setup();
     audio.deferred = true;
-    await controller.start();
+    await startRound(controller);
     setTime(302000);
     controller.tick();
     await flush();
@@ -117,7 +128,7 @@ describe('controller async contracts', () => {
   });
   it('persists progress and never extends the deadline after reload', async () => {
     const { audio, controller, repository } = setup();
-    await controller.start();
+    await startRound(controller);
     await flush();
     const deadline = repository.progress.session!.endAt;
     const resumed = new GameController({ audio, repository, now: () => 10000 });
@@ -127,7 +138,7 @@ describe('controller async contracts', () => {
   });
   it('distinguishes success and error effects, without duplicate submissions', async () => {
     const { audio, controller } = setup();
-    await controller.start();
+    await startRound(controller);
     await flush();
     const question = controller.getSnapshot().progress.session!.question!;
     controller.move(question.options.indexOf(question.target) - question.selected);
@@ -141,20 +152,72 @@ describe('controller async contracts', () => {
   it('blocks starting after storage failure', async () => {
     const { repository, controller } = setup();
     repository.fail = true;
-    await controller.start();
+    await startRound(controller);
     expect(controller.getSnapshot().storageError).not.toBeNull();
     expect(controller.getSnapshot().progress.session).toBeNull();
   });
+  it('keeps unfinished question and progress after parent renewal', async () => {
+    const { controller, setTime } = setup();
+    await startRound(controller);
+    await flush();
+    const q = controller.getSnapshot().progress.session!.question!;
+    controller.move(q.options.indexOf(q.target) - q.selected);
+    await controller.submit();
+    await flush();
+    const before = structuredClone(controller.getSnapshot().progress.session!);
+    setTime(302000);
+    controller.tick();
+    controller.openParent();
+    controller.verifyParent(String(solveParentChallenge(controller.getSnapshot().parentChallenge)));
+    controller.authorizeNewSession();
+    const renewed = controller.getSnapshot().progress.session!;
+    expect(renewed.points).toBe(before.points);
+    expect(renewed.question).toEqual(before.question);
+    expect(renewed.lesson).toBe(before.lesson);
+    expect(controller.getSnapshot().phase).toBe('paused');
+  });
+  it('requires a fresh verification if time expires while Parent Space is unlocked', async () => {
+    const { controller, setTime } = setup();
+    await startRound(controller);
+    await flush();
+    controller.openParent();
+    controller.verifyParent(String(solveParentChallenge(controller.getSnapshot().parentChallenge)));
+    expect(controller.getSnapshot().parentUnlocked).toBe(true);
+    setTime(302000);
+    controller.tick();
+    expect(controller.getSnapshot().parentUnlocked).toBe(false);
+    controller.authorizeNewSession();
+    expect(controller.getSnapshot().progress.session!.finished).toBe(true);
+  });
+  it('cannot renew early even after a correct parent challenge', async () => {
+    const { controller } = setup();
+    await startRound(controller);
+    await flush();
+    const before = controller.getSnapshot().progress.session!.endAt;
+    controller.openParent();
+    controller.verifyParent(String(solveParentChallenge(controller.getSnapshot().parentChallenge)));
+    controller.authorizeNewSession();
+    expect(controller.getSnapshot().progress.session!.endAt).toBe(before);
+  });
   it('does not clear an ended session from child start', async () => {
     const { controller, setTime } = setup();
-    await controller.start();
+    await startRound(controller);
     await flush();
     setTime(302000);
     controller.tick();
-    await controller.start();
+    await startRound(controller);
     expect(controller.getSnapshot().phase).toBe('ended');
     controller.openParent();
     controller.authorizeNewSession();
-    expect(controller.getSnapshot().progress.session).toBeNull();
+    expect(controller.getSnapshot().progress.session!.finished).toBe(true);
+    expect(controller.verifyParent('wrong')).toBe(false);
+    expect(
+      controller.verifyParent(
+        String(solveParentChallenge(controller.getSnapshot().parentChallenge)),
+      ),
+    ).toBe(true);
+    controller.authorizeNewSession();
+    expect(controller.getSnapshot().progress.session!.endAt).toBe(602000);
+    expect(controller.getSnapshot().progress.session!.finished).toBe(false);
   });
 });

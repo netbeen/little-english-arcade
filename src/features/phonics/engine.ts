@@ -144,23 +144,23 @@ export function formatTime(milliseconds: number): string {
 }
 export function beginSession(progress: Progress, theme: number, now: number, id: string): Progress {
   if (progress.session) return progress;
-  let lesson = progress.settings.lesson;
-  if (progress.calibrated && readyToAdvance(progress.events, lesson))
-    lesson = Math.min(lesson + 1, lessons.length - 1);
+  const lesson = progress.settings.lesson;
   return {
     ...progress,
     settings: { ...progress.settings, lesson },
     session: {
       id,
       startAt: now,
-      endAt: now + progress.settings.minutes * 60000,
+      endAt: now + 300000,
       lastAt: now,
-      duration: progress.settings.minutes * 60000,
+      duration: 300000,
       lesson,
       theme,
       points: 0,
       streak: 0,
       bestStreak: 0,
+      roundActive: false,
+      roundsCompleted: 0,
       placement: !progress.calibrated && progress.settings.placement,
       placementResults: [],
       words: [],
@@ -179,8 +179,7 @@ export function nextQuestion(
   const session = progress.session;
   if (!session || session.finished) return progress;
   if (!remaining(session, now)) return endSession(progress);
-  if (remaining(session, now) <= 30000)
-    return { ...progress, session: { ...session, question: null } };
+  if (session.points >= 20) return progress;
   let next = { ...session };
   let calibrated = progress.calibrated;
   let settings = progress.settings;
@@ -212,7 +211,8 @@ export function nextQuestion(
 export function answer(progress: Progress, now: number): Progress {
   const session = progress.session;
   const question = session?.question;
-  if (!session || !question || session.finished || question.solved) return progress;
+  if (!session || !question || session.finished || question.solved || session.points >= 20)
+    return progress;
   if (!remaining(session, now)) return endSession(progress);
   const correct = question.options[question.selected] === question.target;
   const updated = { ...question, attempts: question.attempts + 1, recorded: true, solved: correct };
@@ -261,11 +261,65 @@ export function answer(progress: Progress, now: number): Progress {
   // Assisted demonstrations are neutral; successful retries never rebuild a broken streak.
   if (correct) {
     next.points += 1;
+    if (next.points === 20) next.roundsCompleted += 1;
     next.words = [...new Set([...session.words, question.target])];
   } else if (updated.attempts >= 2) updated.helped = true;
   return { ...progress, session: next, events, stats };
 }
+export function selectRound(
+  progress: Progress,
+  lesson: number,
+  theme: number,
+  now: number,
+): Progress {
+  const session = progress.session;
+  if (
+    !session ||
+    session.finished ||
+    remaining(session, now) <= 0 ||
+    lesson < 0 ||
+    lesson >= lessons.length
+  )
+    return progress;
+  return {
+    ...progress,
+    settings: { ...progress.settings, lesson },
+    calibrated: true,
+    session: {
+      ...session,
+      lesson,
+      theme,
+      points: 0,
+      streak: 0,
+      roundActive: true,
+      placement: false,
+      placementResults: [],
+      words: [],
+      recent: [],
+      question: null,
+    },
+  };
+}
+
+export function renewParentTime(progress: Progress, now: number, id: string): Progress {
+  const session = progress.session;
+  if (!session || !session.finished) return progress;
+  return {
+    ...progress,
+    session: {
+      ...session,
+      id,
+      startAt: now,
+      endAt: now + 300000,
+      lastAt: now,
+      duration: 300000,
+      finished: false,
+    },
+  };
+}
+
 export function endSession(progress: Progress): Progress {
   if (!progress.session || progress.session.finished) return progress;
-  return { ...progress, session: { ...progress.session, finished: true, question: null } };
+  // A parent-time boundary pauses a round; it must not erase its question or progress.
+  return { ...progress, session: { ...progress.session, finished: true } };
 }

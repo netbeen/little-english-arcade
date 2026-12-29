@@ -216,11 +216,13 @@ export const GameScene = memo(function GameScene({
   theme,
   points,
   rewarding,
+  driving,
   celebratingStreak,
 }: {
   theme: number;
   points: number;
   rewarding: boolean;
+  driving: boolean;
   celebratingStreak: number;
 }) {
   const vehicle = themes[theme];
@@ -238,11 +240,10 @@ export const GameScene = memo(function GameScene({
   const shown = constructionProgress(displayedPoints);
   const dimensions = pileDimensions(shown.remaining);
   const roadClear = progress.complete && displayedPoints === points;
-  const nextSite = !rewarding && progress.complete;
   return (
     <div
-      className={`scene construction-scene ${rewarding ? 'reward digging' : ''} ${roadClear && rewarding ? 'road-cleared' : ''}`}
-      key={`${theme}-${rewarding ? points : 'idle'}`}
+      className={`scene construction-scene ${rewarding ? 'reward digging' : ''} ${driving ? 'truck-driving' : ''}`}
+      key={`${theme}-${rewarding ? points : driving ? 'driving' : 'idle'}`}
     >
       <div className="scene-tag">ROAD RESCUE · {vehicle.name.toUpperCase()}</div>
       <div className="mission-meter" aria-label={`${progress.scoops} of 20 scoops`}>
@@ -261,21 +262,17 @@ export const GameScene = memo(function GameScene({
         aria-label={`A ${vehicle.name.toLowerCase()} clearing a dirt pile, ${progress.scoops} of 20 scoops completed`}
       >
         <Landscape />
-        <g className="waiting-truck">
+        <g className="waiting-truck" data-testid="delivery-truck">
           <g transform="translate(-275 108) scale(.66)">
             <Vehicle id="truck" />
           </g>
         </g>
         <path d="M566 309H819" stroke="#939b90" strokeWidth="44" strokeLinecap="round" />
         <path d="M573 310H812" stroke="#eeeadd" strokeWidth="3" strokeDasharray="15 12" />
-        <g
-          className="dirt-pile"
-          data-testid="dirt-pile"
-          data-remaining={nextSite ? 20 : shown.remaining}
-        >
-          {(nextSite || shown.remaining > 0) && (
+        <g className="dirt-pile" data-testid="dirt-pile" data-remaining={shown.remaining}>
+          {shown.remaining > 0 && (
             <g
-              transform={`translate(692 314) scale(${(nextSite ? 185 : dimensions.width) / 185} ${(nextSite ? 112 : dimensions.height) / 112})`}
+              transform={`translate(692 314) scale(${dimensions.width / 185} ${dimensions.height / 112})`}
             >
               <path d="M-95 0Q-72-35-45-45Q-23-106 8-112Q28-114 47-72Q75-56 96 0Z" fill="#b38150" />
               <path d="M-95 0Q-60-14-35-45Q-8-94 8-112Q-1-46 38-26L95 0Z" fill="#c89d66" />
@@ -315,7 +312,7 @@ export const GameScene = memo(function GameScene({
           <path d="M641 167l4-11 4 11 11 4-11 4-4 11-4-11-11-4Z" />
           <path d="M354 174l3-8 3 8 8 3-8 3-3 8-3-8-8-3Z" />
         </g>
-        {roadClear && rewarding && (
+        {roadClear && driving && (
           <g className="finish-banner">
             <rect x="332" y="82" width="338" height="52" rx="18" fill="#fff8d6" />
             <text
@@ -334,10 +331,10 @@ export const GameScene = memo(function GameScene({
       </svg>
       <StreakCelebration streak={celebratingStreak} />
       <div className="scene-caption">
-        {roadClear && rewarding
-          ? 'You did it! The delivery truck can go through.'
-          : nextSite
-            ? 'A new road is ready. Your next scoop starts here.'
+        {driving
+          ? 'The road is open. Our friends are on their way!'
+          : roadClear
+            ? 'A beautiful clear road. You did it!'
             : 'Scoop → lift → tip → a little less mud'}
       </div>
     </div>

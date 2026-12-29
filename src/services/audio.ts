@@ -17,6 +17,7 @@ export interface AudioPort {
   describeVoice(): string;
   prompt(word: string, volume: number, slow?: boolean): Promise<boolean>;
   speak(text: string, volume: number, slow?: boolean): Promise<boolean>;
+  celebrate(volume: number): Promise<boolean>;
   effect(correct: boolean, volume: number): void;
   stop(): void;
 }
@@ -45,7 +46,12 @@ export class RecordedAudio implements AudioPort {
     const cached = this.cache.get(word);
     if (cached) return cached;
     const item = pronunciations[word];
-    const file = word === 'prompt-find' ? 'prompt-find.wav' : item?.file;
+    const file =
+      word === 'prompt-find'
+        ? 'prompt-find.wav'
+        : word === 'level-cheer'
+          ? 'level-cheer.wav'
+          : item?.file;
     if (!file || !this.context) throw new Error(`No verified recording for ${word}`);
     // Keep word audio local and offline after the asset sync. No child data leaves the app.
     const response = await fetch(`${import.meta.env.BASE_URL}audio/${file}`, {
@@ -134,6 +140,18 @@ export class RecordedAudio implements AudioPort {
       // Short silent lead-in protects the first consonant after device wake-up.
       source.start(context.currentTime + (leadIn ?? (slow ? 0.28 : 0.18)));
     });
+  }
+
+  async celebrate(volume: number): Promise<boolean> {
+    this.cancelPlayback();
+    const generation = this.generation;
+    try {
+      const buffer = await this.load('level-cheer');
+      if (generation !== this.generation) return false;
+      return await this.play(buffer, volume * 0.85, false, generation);
+    } catch {
+      return false;
+    }
   }
 
   effect(correct: boolean, volume: number): void {

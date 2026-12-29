@@ -1,6 +1,7 @@
 export const SCOOPS_PER_ROAD = 20;
 export const DIG_CYCLE_MS = 2400;
-export const ROAD_CELEBRATION_MS = 4600;
+export const LEVEL_CELEBRATION_MS = 3000;
+export const TRUCK_DRIVE_MS = 3400;
 
 export function constructionProgress(totalScoops: number) {
   const total = Math.max(0, Math.floor(totalScoops));

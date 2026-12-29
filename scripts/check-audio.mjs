@@ -17,11 +17,13 @@ for (const [word, recording] of Object.entries(manifest)) {
 console.log(
   `${Object.keys(manifest).length - missing.length}/${Object.keys(manifest).length} recordings available.`,
 );
-try {
-  const prompt = await readFile(resolve(root, 'public/audio/prompt-find.wav'));
-  if (prompt.subarray(0, 4).toString() !== 'RIFF') missing.push('prompt-find.wav');
-} catch {
-  missing.push('prompt-find.wav');
+for (const file of ['prompt-find.wav', 'level-cheer.wav']) {
+  try {
+    const bytes = await readFile(resolve(root, 'public/audio', file));
+    if (bytes.subarray(0, 4).toString() !== 'RIFF') missing.push(file);
+  } catch {
+    missing.push(file);
+  }
 }
 if (missing.length) {
   console.error(`Missing: ${missing.join(', ')}. Run npm run audio:sync.`);

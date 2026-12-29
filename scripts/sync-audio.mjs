@@ -85,19 +85,19 @@ if (refresh || !Object.keys(manifest).length) {
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 await mkdir(directory, { recursive: true });
-const promptInfo = JSON.parse(
-  await readFile(resolve(root, 'src/services/prompt-audio.json'), 'utf8'),
-);
-try {
-  await access(resolve(directory, promptInfo.file));
-} catch {
-  const response = await request(promptInfo.source);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.subarray(0, 4).toString() !== 'RIFF')
-    throw new Error(
-      'Invalid prompt WAV. Restore public/audio/prompt-find.wav from your local backup.',
-    );
-  await writeFile(resolve(directory, promptInfo.file), bytes);
+for (const metadata of ['prompt-audio.json', 'celebration-audio.json']) {
+  const promptInfo = JSON.parse(await readFile(resolve(root, 'src/services', metadata), 'utf8'));
+  try {
+    await access(resolve(directory, promptInfo.file));
+  } catch {
+    const response = await request(promptInfo.source);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.subarray(0, 4).toString() !== 'RIFF')
+      throw new Error(
+        'Invalid prompt WAV. Restore public/audio/prompt-find.wav from your local backup.',
+      );
+    await writeFile(resolve(directory, promptInfo.file), bytes);
+  }
 }
 let failures = 0;
 const entries = Object.entries(manifest);

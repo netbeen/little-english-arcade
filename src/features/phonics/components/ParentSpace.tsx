@@ -1,3 +1,4 @@
+import { formatTime, remaining } from '../engine';
 import { pronunciations } from '../../../services/audio';
 import { useEffect, useRef, useState } from 'react';
 import { lessons } from '../curriculum';
@@ -13,13 +14,9 @@ export function ParentSpace({
   controller: GameController;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [challenge] = useState(() => ({
-    a: 6 + Math.floor(Math.random() * 4),
-    b: 6 + Math.floor(Math.random() * 4),
-    c: 1 + Math.floor(Math.random() * 6),
-  }));
+  const challenge = state.parentChallenge;
   const [answer, setAnswer] = useState('');
-  const [unlocked, setUnlocked] = useState(false);
+  const unlocked = state.parentUnlocked;
   const [draft, setDraft] = useState<Settings>({ ...state.progress.settings });
   const [note, setNote] = useState('');
   useEffect(() => {
@@ -63,19 +60,27 @@ export function ParentSpace({
       }}
     >
       <h2 id="parent-title">Parent Space</h2>
+      <p>
+        Parent-controlled time remaining:{' '}
+        <strong data-testid="parent-timer">
+          {state.progress.session
+            ? formatTime(remaining(state.progress.session, state.now))
+            : '05:00'}
+        </strong>
+        . Level changes never reset this allowance.
+      </p>
       {!unlocked ? (
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (answer.trim() === String(challenge.a * challenge.b + challenge.c)) {
-              setUnlocked(true);
+            if (controller.verifyParent(answer)) {
               setNote('');
             } else setNote('Please ask a grown-up to try again.');
           }}
         >
           <p>A little gate for grown-ups. The session clock keeps going.</p>
           <label htmlFor="parent-answer">
-            {challenge.a} × {challenge.b} + {challenge.c} = ?
+            {challenge.a} × {challenge.b} + {challenge.c} − {challenge.d} = ?
           </label>
           <input
             id="parent-answer"
@@ -123,13 +128,14 @@ export function ParentSpace({
             <div>
               <label htmlFor="minutes">Session length</label>
               <select
+                disabled
                 id="minutes"
                 value={draft.minutes}
                 onChange={(event) =>
                   setDraft({ ...draft, minutes: Number(event.target.value) as Settings['minutes'] })
                 }
               >
-                {[3, 5, 8, 10].map((minutes) => (
+                {[5].map((minutes) => (
                   <option value={minutes} key={minutes}>
                     {minutes} minutes
                   </option>
@@ -178,17 +184,9 @@ export function ParentSpace({
               </select>
             </div>
           </div>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={draft.placement}
-              onChange={(event) => setDraft({ ...draft, placement: event.target.checked })}
-            />
-            Use six-word warm-up on the first session
-          </label>
           <p className="muted">
-            Time and chapter changes apply to the next session. They never reset the current clock.
-            Changing the starting chapter skips warm-up.
+            Children can freely choose any chapter. Each authorization grants exactly five minutes
+            across all levels. Volume and animation settings do not reset the allowance.
           </p>
           <div className="actions">
             <button
@@ -200,7 +198,12 @@ export function ParentSpace({
             >
               Save settings
             </button>
-            <button onClick={controller.authorizeNewSession}>Allow a new session</button>
+            <button
+              disabled={!state.progress.session?.finished}
+              onClick={controller.authorizeNewSession}
+            >
+              Authorize next 5 minutes
+            </button>
             <button onClick={exportProgress}>Export learning record</button>
             {state.storageError && (
               <button
@@ -252,8 +255,8 @@ export function ParentSpace({
           </table>
           <p>
             {readyToAdvance(state.progress.events, state.progress.settings.lesson)
-              ? 'Ready to try the next chapter on the next session.'
-              : 'Progression: at least 12 of the latest 18 independent questions, 5 different words, 2 sessions, 85% first-try accuracy, and 2 successful new-word transfers.'}
+              ? 'Suggested next chapter: your child can choose it freely.'
+              : 'Recommendation criteria only: 12 of 18 independent questions, 5 words, 2 allowances, 85% first-try accuracy and 2 new-word transfers. All levels remain available.'}
           </p>
           <details>
             <summary>Recording credits</summary>

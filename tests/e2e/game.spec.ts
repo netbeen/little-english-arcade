@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEY } from '../../src/services/storage';
+import { initialProgress } from '../../src/features/phonics/model';
 import type { Progress } from '../../src/features/phonics/model';
 
 async function mockSpeech(page: Page, fail = false) {
@@ -44,6 +45,21 @@ async function choose(page: Page, word: string) {
 // Test doubles verify orchestration, not real-world pronunciation quality.
 test.beforeEach(async ({ page }) => {
   await mockSpeech(page);
+  await page.addInitScript(
+    ({ key, progress }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(progress));
+    },
+    {
+      key: STORAGE_KEY,
+      progress: {
+        ...initialProgress(),
+        stats: {
+          map: { introduced: true, attempts: 0, firstCorrect: 0, lastSeen: 0 },
+          mat: { introduced: true, attempts: 0, firstCorrect: 0, lastSeen: 0 },
+        },
+      },
+    },
+  );
 });
 
 test('English-only shell, keyboard start, wrong/correct sounds and immutable first attempt', async ({
@@ -56,6 +72,8 @@ test('English-only shell, keyboard start, wrong/correct sounds and immutable fir
   expect(await page.locator('html').getAttribute('lang')).toBe('en');
   expect(await page.locator('body').innerText()).not.toMatch(/[\u3400-\u9fff]/);
   await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   const initial = await saved(page);
@@ -75,6 +93,8 @@ test('held keys cannot skip options and replay does not record an answer', async
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   await page.keyboard.down('ArrowRight');
   const one = (await saved(page)).session!.question!.selected;
@@ -90,6 +110,8 @@ test('reload preserves deadline, pause keeps clock, expiry cannot restart', asyn
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   const before = (await saved(page)).session!;
   await page.reload();
@@ -101,11 +123,11 @@ test('reload preserves deadline, pause keeps clock, expiry cannot restart', asyn
   await expect(page.locator('[data-phase="paused"]')).toBeVisible();
   await page.clock.install();
   await page.clock.fastForward(301000);
-  await expect(page.getByRole('heading', { name: 'All parked. Time for a break!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Let’s check with a grown-up' })).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('timer')).toHaveText('00:00');
+  await expect(page.getByTestId('parent-timer')).toHaveText('00:00');
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'All parked. Time for a break!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Let’s check with a grown-up' })).toBeVisible();
 });
 
 test('parent dialog is keyboard accessible and changes affect next session only', async ({
@@ -114,20 +136,34 @@ test('parent dialog is keyboard accessible and changes affect next session only'
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   const deadline = (await saved(page)).session!.endAt;
   await page.keyboard.press('Control+Shift+P');
   const challenge = await page.locator('label[for="parent-answer"]').innerText();
   const numbers = challenge.match(/\d+/g)!.map(Number);
-  await page.getByLabel(challenge).fill(String(numbers[0] * numbers[1] + numbers[2]));
+  await page.getByLabel(challenge).fill(String(numbers[0] * numbers[1] + numbers[2] - numbers[3]));
   await page.keyboard.press('Enter');
-  await page.getByLabel('Session length').selectOption('3');
   await page.getByRole('button', { name: 'Save settings' }).click();
   expect((await saved(page)).session!.endAt).toBe(deadline);
-  await page.getByRole('button', { name: 'Allow a new session' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Enter Start a 3-minute adventure' }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Authorize next 5 minutes' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Back to game' }).click();
+  await page.clock.install();
+  await page.clock.fastForward(301000);
+  await expect(page.getByRole('heading', { name: 'Let’s check with a grown-up' })).toBeVisible();
+  await page.getByRole('button', { name: 'Enter Ask a grown-up to continue' }).click();
+  const renewal = await page.locator('label[for="parent-answer"]').innerText();
+  const parts = renewal.match(/\d+/g)!.map(Number);
+  await page.getByLabel(renewal).fill('0');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Authorize next 5 minutes' })).toHaveCount(0);
+  await page.getByLabel(renewal).fill(String(parts[0] * parts[1] + parts[2] - parts[3]));
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Authorize next 5 minutes' }).click();
+  expect((await saved(page)).session!.finished).toBe(false);
+  expect((await saved(page)).session!.endAt).toBeGreaterThan(deadline);
+  await expect(page.locator('[data-phase="paused"]')).toBeVisible();
 });
 
 test('audio absence blocks starting without creating a session', async ({ page }) => {
@@ -136,12 +172,14 @@ test('audio absence blocks starting without creating a session', async ({ page }
   await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Let’s fix the sound' })).toBeVisible();
-  expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBeNull();
+  expect((await saved(page)).session).toBeNull();
 });
 
 test('twentieth scoop clears the pile and opens the road', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   const progress = await saved(page);
@@ -155,10 +193,41 @@ test('twentieth scoop clears the pile and opens the road', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   const target = (await saved(page)).session!.question!.target;
+  const cheerRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('level-cheer.wav')) cheerRequests.push(request.url());
+  });
   await choose(page, target);
   await expect(page.getByTestId('dirt-pile')).toHaveAttribute('data-remaining', '0');
-  await expect(page.getByText('ROAD OPEN! THANK YOU!')).toBeVisible();
   expect((await saved(page)).session!.points).toBe(20);
+  const fullScreen = page.getByTestId('level-celebration');
+  await expect(fullScreen).toBeVisible();
+  const overlayBounds = await fullScreen.boundingBox();
+  expect(overlayBounds!.x).toBe(0);
+  expect(overlayBounds!.y).toBe(0);
+  expect(overlayBounds!.width).toBe(page.viewportSize()!.width);
+  expect(overlayBounds!.height).toBe(page.viewportSize()!.height);
+  expect(
+    await page
+      .getByTestId('delivery-truck')
+      .evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('none');
+  await expect(page.locator('[data-phase="driving"]')).toBeVisible();
+  await expect(fullScreen).toHaveCount(0);
+  await expect(page.getByText('ROAD OPEN! THANK YOU!')).toBeVisible();
+  expect(
+    await page
+      .getByTestId('delivery-truck')
+      .evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('drive-through');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  expect(cheerRequests.length).toBe(1);
+  const deadline = (await saved(page)).session!.endAt;
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  expect((await saved(page)).session!.points).toBe(0);
+  expect((await saved(page)).session!.endAt).toBe(deadline);
 });
 
 test('two first-try answers trigger a visual streak without extra scoops; a mistake resets it', async ({
@@ -166,6 +235,8 @@ test('two first-try answers trigger a visual streak without extra scoops; a mist
 }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   const deadline = (await saved(page)).session!.endAt;
@@ -204,6 +275,8 @@ test('large streaks remain bounded and reduced motion keeps a static reward', as
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   const progress = await saved(page);
   progress.session!.streak = 12;
@@ -231,10 +304,36 @@ test('large streaks remain bounded and reduced motion keeps a static reward', as
   expect(badgeBox!.y + badgeBox!.height).toBeLessThan(answersBox!.y);
 });
 
+test('level picker expands all cards and uses document scrolling only', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  const grid = page.getByRole('group', { name: 'Choose a level' });
+  await expect(grid.getByRole('button')).toHaveCount(18);
+  const geometry = await grid.evaluate((node) => ({
+    maxHeight: getComputedStyle(node).maxHeight,
+    overflowY: getComputedStyle(node).overflowY,
+    scrollHeight: node.scrollHeight,
+    clientHeight: node.clientHeight,
+    pageHeight: document.documentElement.scrollHeight,
+  }));
+  expect(geometry.maxHeight).toBe('none');
+  expect(geometry.overflowY).toBe('visible');
+  expect(geometry.scrollHeight).toBeLessThanOrEqual(geometry.clientHeight + 1);
+  expect(geometry.pageHeight).toBeGreaterThan(768);
+  for (let i = 0; i < 16; i++) await page.keyboard.press('ArrowRight');
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(await grid.evaluate((node) => node.scrollTop)).toBe(0);
+});
+
 test('timer and answer cards fit a small laptop viewport', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   const fits = await page.locator('.word-card').evaluateAll((nodes) =>
@@ -244,6 +343,5 @@ test('timer and answer cards fit a small laptop viewport', async ({ page }) => {
     }),
   );
   expect(fits).toBe(true);
-  const clock = await page.getByTestId('timer').boundingBox();
-  expect(clock!.y).toBeLessThan(100);
+  await expect(page.getByTestId('timer')).toHaveCount(0);
 });

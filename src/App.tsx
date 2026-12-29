@@ -1,21 +1,15 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import type { CSSProperties } from 'react';
 import type { GameController } from './features/phonics/controller';
-import { remaining, formatTime } from './features/phonics/engine';
 import { GameScene } from './features/phonics/components/GameScene';
 import { GamePanel, LearningSidebar } from './features/phonics/components/GamePanel';
 import { earnsStreak } from './features/phonics/streak';
+import { LevelCelebration } from './features/phonics/components/LevelCelebration';
 import { ParentSpace } from './features/phonics/components/ParentSpace';
 
 export function App({ controller }: { controller: GameController }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   useEffect(() => controller.connect(), [controller]);
   const session = state.progress.session;
-  const milliseconds = session
-    ? remaining(session, state.now)
-    : state.progress.settings.minutes * 60000;
-  const duration = session?.duration ?? state.progress.settings.minutes * 60000;
-  const warning = Boolean(session && !session.finished && milliseconds <= 30000);
   return (
     <div className={`app ${state.progress.settings.reduceMotion ? 'reduced' : ''}`}>
       <header className="header">
@@ -33,18 +27,6 @@ export function App({ controller }: { controller: GameController }) {
         >
           Parent Space
         </button>
-        <div className={`timer ${warning ? 'warning' : ''}`} aria-label="Session time remaining">
-          <div
-            className="clock-ring"
-            style={{ '--left': `${(milliseconds / duration) * 100}%` } as CSSProperties}
-          />
-          <div>
-            <strong data-testid="timer">{formatTime(milliseconds)}</strong>
-            <small>
-              {session?.finished ? 'Time to rest' : warning ? 'Heading home' : 'Little steps'}
-            </small>
-          </div>
-        </div>
       </header>
       <div className="layout">
         <LearningSidebar state={state} />
@@ -53,6 +35,7 @@ export function App({ controller }: { controller: GameController }) {
             theme={session?.theme ?? state.theme}
             points={session?.points ?? 0}
             rewarding={state.phase === 'reward' && !state.parentOpen}
+            driving={state.phase === 'driving' && !state.parentOpen}
             celebratingStreak={
               state.phase === 'reward' &&
               !state.parentOpen &&
@@ -83,6 +66,9 @@ export function App({ controller }: { controller: GameController }) {
         </span>
         <span className="quiet">No rush · No rankings · No microphone</span>
       </footer>
+      {state.phase === 'celebrating' && !state.parentOpen && (
+        <LevelCelebration reducedMotion={state.progress.settings.reduceMotion} />
+      )}
       {state.parentOpen && <ParentSpace state={state} controller={controller} />}
     </div>
   );

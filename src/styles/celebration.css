@@ -1,0 +1,130 @@
+.level-celebration {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, #456d59, #243e34);
+  color: #fff9df;
+  text-align: center;
+}
+.celebration-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.celebration-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: full-burst 2.5s ease-out var(--burst-delay) both;
+}
+.celebration-burst path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.celebration-burst circle {
+  fill: currentColor;
+}
+.celebration-confetti {
+  animation: confetti-fall 3s ease-out var(--burst-delay) both;
+}
+.celebration-message {
+  position: relative;
+  z-index: 1;
+  padding: 32px;
+  max-width: 90%;
+  animation: celebration-hello 0.45s ease-out both;
+}
+.celebration-message > span {
+  letter-spacing: 3px;
+  font-size: 12px;
+  font-weight: 750;
+  color: #dfecc2;
+}
+.celebration-message h2 {
+  font-size: clamp(64px, 13vw, 138px);
+  line-height: 1.2;
+  letter-spacing: -4px;
+  margin: 9px 0;
+}
+.celebration-message p {
+  font-size: clamp(24px, 4vw, 36px);
+  font-weight: 700;
+}
+.celebration-message small {
+  font-size: 14px;
+  color: #dbe9d8;
+}
+.celebration-friends {
+  font-size: clamp(35px, 7vw, 62px);
+  margin: 24px 0 15px;
+  animation: celebration-hop 0.65s ease-in-out 3;
+}
+@keyframes full-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  20% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes confetti-fall {
+  from {
+    transform: translateY(0) rotate(0);
+    opacity: 0.9;
+  }
+  to {
+    transform: translateY(720px) rotate(180deg);
+    opacity: 0;
+  }
+}
+@keyframes celebration-hello {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes celebration-hop {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.level-celebration.reduced * {
+  animation: none !important;
+}
+.level-celebration.reduced .celebration-burst {
+  opacity: 0.6;
+  transform: scale(0.8);
+}
+.level-celebration.reduced .celebration-confetti {
+  transform: translateY(180px);
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .level-celebration * {
+    animation: none !important;
+  }
+  .celebration-burst {
+    opacity: 0.6;
+    transform: scale(0.8);
+  }
+  .celebration-confetti {
+    transform: translateY(180px);
+    opacity: 0.5;
+  }
+}

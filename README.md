@@ -8,11 +8,11 @@ Listen to a recorded word, choose its spelling with Left/Right, then press Enter
 
 - Entire game and parent interface in English.
 - Five vehicle themes, independent of learning difficulty.
-- Eighteen cumulative practice chapters, inspired by part of the Floppy’s Phonics progression.
-- Gentle six-word warm-up, demonstrations, cumulative review and unseen-word transfer.
-- Default five-minute session; always-visible timer; no extra time from reloads, pauses or background tabs.
+- Freely choose any of the eighteen cumulative practice chapters, inspired by part of the Floppy’s Phonics progression. Complete 20 question slots (retries allowed), enjoy the cheer and celebration, then choose the next level.
+- Demonstrations, cumulative review and unseen-word transfer within the selected level; no forced age-based unlocking.
+- A fixed five-minute parent-controlled allowance across levels. Time remaining is shown only in Parent Space, not as a child-facing race. Reloads, pauses, celebrations and level selection do not extend it.
 - **Streak cheer:** two or more independent first-try correct answers show “Great streak! ×N”, cheering animal friends and gentle fireworks. At most six friends/bursts appear at once; the numeric streak remains exact. Wrong answers reset the streak, while replays and pauses do not. Assisted demonstrations are neutral and retries never rebuild a streak. Rewards never add scoops, time or learning credit; reduced-motion settings keep a static badge.
-- Parent gate, configurable duration/chapter, progress export and reduced motion.
+- Multiplication + addition − subtraction parent gate, progress export and reduced motion. After expiry, solving a fresh challenge enables the next five minutes and preserves the unfinished level.
 - No child account, microphone, ads, ranking or analytics.
 
 ### Requirements and quick start
@@ -76,7 +76,7 @@ Browser audio fixtures exercise decoding and control flow; they do **not** prove
 
 The curriculum is inspired by the [Floppy’s Phonics Teaching Progression Overview](https://cdn.oxfordowl.co.uk/2023/05/31/13/03/27/0ea1977a-a6be-4307-9628-3dc2056a7fd6/Floppys_Phonics_Teaching%20Progression_Chart.pdf). It is an original, **partial practice sequence**, not a licensed Oxford game or a complete reproduction of the programme. Some extension spellings, exception words, sentence reading and comprehension are not taught here.
 
-Game chapters broadly cover short words, consonant digraphs, vowel digraphs/trigraphs, adjacent consonants and selected alternative/split spellings. Distractors are cumulative and homophones are never competing answers. First attempts, assisted demonstrations and retries are kept distinct. Progression requires multiple sessions and successful new-word transfers, but is a scheduling heuristic, **not a reading-level assessment**. Do not equate finishing this game with mastering Oxford Reading Tree.
+Game chapters broadly cover short words, consonant digraphs, vowel digraphs/trigraphs, adjacent consonants and selected alternative/split spellings. Distractors are cumulative and homophones are never competing answers. First attempts, assisted demonstrations and retries are kept distinct. Cross-session success and new-word transfers can inform parent recommendations but never lock a child out of a freely selected level; these are scheduling heuristics, **not a reading-level assessment**. Do not equate finishing this game with mastering Oxford Reading Tree.
 
 Recommended use: short play alongside kindergarten instruction, a few aloud-reading checks with a parent, and shared books/conversations about word meaning. Difficulty follows demonstrated performance, not age or rare words memorised earlier.
 
@@ -84,7 +84,7 @@ Recommended use: short play alongside kindergarten instruction, a few aloud-read
 
 Records are stored only in the browser's localStorage; there is no upload. Exports contain game attempts and settings, not the child's name or birthday. After downloading assets, gameplay does not contact an audio service. The setup script contacts Wikimedia to retrieve publicly licensed word recordings and downloads the separately generated instruction from the source recorded in `prompt-audio.json`.
 
-The session stores an absolute deadline and a last-seen timestamp. Reloading resumes the same session; returning after expiry shows the rest screen. Quiet mode and Parent Space do not extend time. The last thirty seconds do not start another question. A completed session needs parent authorization before another starts. Web Locks prevent concurrent writable tabs in supported browsers.
+The session stores an absolute deadline and a last-seen timestamp. A level and a parent allowance are different concepts: each level ends after 20 correct completions; the allowance spans level selection, play and celebration. Reloading resumes the same allowance; returning after expiry shows a parent check screen. Quiet mode and Parent Space do not extend time. There is no final-thirty-second shutdown. A fresh mixed-operation challenge must be solved before granting the next fixed five minutes; the unfinished level, question and progress remain intact. Web Locks prevent concurrent writable tabs in supported browsers.
 
 This is not tamper-proof parental control: clearing storage, using another origin/browser, modifying local data or manipulating system time can bypass local controls. The arithmetic parent gate is an age-appropriate friction mechanism, not authentication.
 

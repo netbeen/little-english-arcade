@@ -182,8 +182,8 @@ describe('time contract', () => {
     expect(result.session!.finished).toBe(true);
     expect(result.events).toHaveLength(0);
   });
-  it('does not start a new question in the last thirty seconds', () => {
-    expect(nextQuestion(practice(), 271000).session!.question).toBeNull();
+  it('keeps playing in the last thirty seconds until the parent allowance expires', () => {
+    expect(nextQuestion(practice(), 271000).session!.question).not.toBeNull();
   });
   it('ending is idempotent and formatted time never goes negative', () => {
     const result = endSession(practice());

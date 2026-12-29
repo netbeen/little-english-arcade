@@ -67,6 +67,8 @@ export const sessionSchema = z
     // Defaults preserve existing v2 saves created before streak rewards were added.
     streak: z.number().int().nonnegative().default(0),
     bestStreak: z.number().int().nonnegative().default(0),
+    roundActive: z.boolean().default(true),
+    roundsCompleted: z.number().int().nonnegative().default(0),
     placement: z.boolean(),
     placementResults: z.array(eventSchema).max(6),
     words: z.array(word).max(400),
@@ -87,6 +89,9 @@ export const progressSchema = z.object({
 export type Progress = z.infer<typeof progressSchema>;
 export type Phase =
   | 'home'
+  | 'levels'
+  | 'celebrating'
+  | 'driving'
   | 'speaking'
   | 'answering'
   | 'reward'

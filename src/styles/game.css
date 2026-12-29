@@ -911,11 +911,11 @@ kbd {
 .construction-scene.reward .dig-dust {
   animation: soil-dust 2.4s ease-out 1 both;
 }
-.road-cleared .waiting-truck {
-  animation: drive-through 3s ease-in-out 1.3s both;
+.truck-driving .waiting-truck {
+  animation: drive-through 3s ease-in-out 0.1s both;
 }
-.road-cleared .finish-banner {
-  animation: banner-in 0.5s ease-out 0.8s both;
+.truck-driving .finish-banner {
+  animation: banner-in 0.5s ease-out both;
 }
 @keyframes scoop-cycle {
   0%,

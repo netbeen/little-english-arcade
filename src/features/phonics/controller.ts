@@ -1,14 +1,32 @@
-import { constructionProgress, DIG_CYCLE_MS, ROAD_CELEBRATION_MS } from './construction';
+import {
+  constructionProgress,
+  DIG_CYCLE_MS,
+  LEVEL_CELEBRATION_MS,
+  TRUCK_DRIVE_MS,
+} from './construction';
 import type { AudioPort } from '../../services/audio';
 import type { ProgressRepository } from '../../services/storage';
 import { STORAGE_KEY } from '../../services/storage';
-import { answer, beginSession, endSession, nextQuestion, remaining } from './engine';
+import { lessons } from './curriculum';
+import { createParentChallenge, solveParentChallenge, type ParentChallenge } from './parentGate';
+import {
+  answer,
+  beginSession,
+  endSession,
+  nextQuestion,
+  remaining,
+  selectRound,
+  renewParentTime,
+} from './engine';
 import type { Phase, Progress, Settings } from './model';
 
 export interface Snapshot {
   progress: Progress;
   phase: Phase;
   theme: number;
+  selectedLevel: number;
+  parentChallenge: ParentChallenge;
+  parentUnlocked: boolean;
   parentOpen: boolean;
   storageError: string | null;
   blocked: boolean;
@@ -48,8 +66,17 @@ export class GameController {
     if (progress.session && remaining(progress.session, now) === 0) progress = endSession(progress);
     this.snapshot = {
       progress,
-      phase: progress.session?.finished ? 'ended' : 'home',
+      phase: progress.session?.finished
+        ? 'ended'
+        : progress.session
+          ? progress.session.roundActive && progress.session.points < 20
+            ? 'home'
+            : 'levels'
+          : 'home',
       theme: progress.session?.theme ?? 0,
+      selectedLevel: progress.session?.lesson ?? progress.settings.lesson,
+      parentChallenge: createParentChallenge(this.random),
+      parentUnlocked: false,
       parentOpen: false,
       storageError: loaded.error ?? null,
       blocked: false,
@@ -125,14 +152,23 @@ export class GameController {
   };
 
   selectTheme = (direction: number): void => {
-    if (this.snapshot.phase !== 'home' || this.snapshot.progress.session) return;
+    if (!['home', 'levels'].includes(this.snapshot.phase)) return;
     this.update({ theme: (this.snapshot.theme + direction + 5) % 5 });
+  };
+
+  selectLevel = (level: number): void => {
+    if (this.snapshot.phase !== 'levels' || level < 0 || level >= lessons.length) return;
+    this.update({ selectedLevel: level });
+  };
+  moveLevel = (direction: number): void => {
+    this.selectLevel((this.snapshot.selectedLevel + direction + lessons.length) % lessons.length);
   };
 
   start = async (): Promise<void> => {
     if (this.snapshot.parentOpen || this.snapshot.blocked || this.snapshot.storageError) return;
-    if (!['home', 'paused', 'audio-error'].includes(this.snapshot.phase)) return;
+    if (!['home', 'levels', 'paused', 'audio-error'].includes(this.snapshot.phase)) return;
     if (this.snapshot.progress.session?.finished) return;
+    const selectingLevel = this.snapshot.phase === 'levels';
     const generation = ++this.generation;
     this.update({ phase: 'speaking', message: 'Getting the sound ready…' });
     let ready = false;
@@ -154,6 +190,19 @@ export class GameController {
       progress = beginSession(progress, this.snapshot.theme, this.clock(), crypto.randomUUID());
       if (!this.commit(progress)) return;
     }
+    if (selectingLevel) {
+      if (!this.guard()) return;
+      progress = selectRound(
+        progress,
+        this.snapshot.selectedLevel,
+        this.snapshot.theme,
+        this.clock(),
+      );
+      if (!this.commit(progress)) return;
+    } else if (progress.session && !progress.session.roundActive) {
+      this.update({ phase: 'levels', message: '' });
+      return;
+    }
     if (!this.guard()) return;
     const question = this.snapshot.progress.session?.question;
     if (!question || question.solved) this.advance();
@@ -162,6 +211,11 @@ export class GameController {
 
   private advance(): void {
     if (!this.guard()) return;
+    const session = this.snapshot.progress.session!;
+    if (session.points >= 20 || !session.roundActive) {
+      this.returnToLevels();
+      return;
+    }
     const progress = nextQuestion(this.snapshot.progress, this.clock(), this.random);
     if (!this.commit(progress)) return;
     if (!progress.session?.question) {
@@ -243,13 +297,7 @@ export class GameController {
     )
       return;
     const generation = ++this.generation;
-    const animationDone = correct
-      ? this.delay(
-          constructionProgress(result.session!.points).complete
-            ? ROAD_CELEBRATION_MS
-            : DIG_CYCLE_MS,
-        )
-      : Promise.resolve();
+    const animationDone = correct ? this.delay(DIG_CYCLE_MS) : Promise.resolve();
     this.dependencies.audio.effect(correct, result.settings.volume);
     await this.delay(430);
     if (!this.valid(generation)) return;
@@ -273,7 +321,22 @@ export class GameController {
     }
     if (correct) {
       await animationDone;
-      if (this.valid(generation)) this.advance();
+      if (!this.valid(generation)) return;
+      if (result.session!.points >= 20) {
+        this.update({ phase: 'celebrating', message: 'You cleared the road! Hooray!' });
+        const fireworksDone = this.delay(LEVEL_CELEBRATION_MS);
+        try {
+          await this.dependencies.audio.celebrate(result.settings.volume);
+        } catch {
+          /* Visual celebration still completes when a cheer asset is unavailable. */
+        }
+        if (!this.valid(generation)) return;
+        await fireworksDone;
+        if (!this.valid(generation)) return;
+        this.update({ phase: 'driving', message: 'Road open! Here comes our delivery truck.' });
+        await this.delay(TRUCK_DRIVE_MS);
+        if (this.valid(generation)) this.returnToLevels();
+      } else this.advance();
     } else {
       this.update({
         phase: 'answering',
@@ -284,6 +347,19 @@ export class GameController {
     }
   };
 
+  private returnToLevels(): void {
+    if (!this.guard()) return;
+    const progress = this.snapshot.progress;
+    this.commit(
+      { ...progress, session: { ...progress.session!, roundActive: false, question: null } },
+      {
+        phase: 'levels',
+        selectedLevel: progress.session!.lesson,
+        message: 'Choose our next adventure!',
+      },
+    );
+  }
+
   replay = (): void => {
     if (!this.snapshot.parentOpen && ['answering', 'speaking'].includes(this.snapshot.phase))
       void this.playPrompt();
@@ -292,43 +368,78 @@ export class GameController {
     if (this.snapshot.parentOpen || !this.guard()) return;
     this.cancel();
     this.update({
-      phase: 'paused',
-      message: 'Take a quiet moment. The session clock keeps going.',
+      phase: this.snapshot.phase === 'levels' ? 'levels' : 'paused',
+      message: 'Take a quiet moment. Your progress is saved.',
     });
   };
   finish = (): void => {
     this.cancel();
     this.commit(endSession(this.snapshot.progress), {
       phase: 'ended',
-      message: 'All parked. Time for a break!',
+      message: 'A grown-up can unlock another five minutes.',
+      parentUnlocked: false,
+      parentChallenge: createParentChallenge(this.random),
     });
   };
   openParent = (): void => {
     this.cancel();
-    this.update({ parentOpen: true });
+    this.update({
+      parentOpen: true,
+      parentUnlocked: false,
+      parentChallenge: createParentChallenge(this.random),
+    });
   };
   closeParent = (): void => {
     this.cancel();
     const session = this.snapshot.progress.session;
     this.update({
       parentOpen: false,
-      phase: session?.finished ? 'ended' : session ? 'paused' : 'home',
+      phase: session?.finished
+        ? 'ended'
+        : session
+          ? session.roundActive && session.points < 20
+            ? 'paused'
+            : 'levels'
+          : 'home',
+      parentUnlocked: false,
       message: '',
     });
   };
   saveSettings = (settings: Settings, lessonChanged: boolean): void => {
     const progress = this.snapshot.progress;
-    this.commit({ ...progress, settings, calibrated: lessonChanged ? true : progress.calibrated });
+    if (!this.snapshot.parentOpen || !this.snapshot.parentUnlocked) return;
+    this.commit({
+      ...progress,
+      settings: { ...settings, minutes: 5 },
+      calibrated: lessonChanged ? true : progress.calibrated,
+    });
+  };
+  verifyParent = (response: string): boolean => {
+    if (!this.snapshot.parentOpen) return false;
+    const correct = response.trim() === String(solveParentChallenge(this.snapshot.parentChallenge));
+    if (correct) this.update({ parentUnlocked: true });
+    return correct;
   };
   authorizeNewSession = (): void => {
+    if (
+      !this.snapshot.parentOpen ||
+      !this.snapshot.parentUnlocked ||
+      !this.snapshot.progress.session?.finished
+    )
+      return;
     this.cancel();
-    this.commit(
-      { ...this.snapshot.progress, session: null },
-      { phase: 'home', parentOpen: false, message: '' },
-    );
+    const progress = renewParentTime(this.snapshot.progress, this.clock(), crypto.randomUUID());
+    const continuing = progress.session!.roundActive && progress.session!.points < 20;
+    this.commit(progress, {
+      phase: continuing ? 'paused' : 'levels',
+      parentOpen: false,
+      parentUnlocked: false,
+      message: '',
+    });
   };
   recoverStorage = (): void => {
     // Parent-only explicit action. Never silently throw away corrupt stored records.
+    if (!this.snapshot.parentOpen || !this.snapshot.parentUnlocked) return;
     this.commit(this.snapshot.progress, {
       phase: this.snapshot.progress.session?.finished ? 'ended' : 'home',
     });
@@ -372,6 +483,14 @@ export class GameController {
       if (event.key === 'ArrowLeft') this.selectTheme(-1);
       if (event.key === 'ArrowRight') this.selectTheme(1);
       if (event.key === 'Enter') void this.start();
+    } else if (phase === 'levels') {
+      if (event.key === 'ArrowLeft') this.moveLevel(-1);
+      if (event.key === 'ArrowRight') this.moveLevel(1);
+      if (event.key === 'ArrowUp') this.moveLevel(-3);
+      if (event.key === 'ArrowDown') this.moveLevel(3);
+      if (event.key === 'Enter') void this.start();
+    } else if (phase === 'ended') {
+      if (event.key === 'Enter') this.openParent();
     } else if (['paused', 'audio-error'].includes(phase) && event.key === 'Enter') {
       void this.start();
     } else if (phase === 'answering') {
@@ -399,7 +518,11 @@ export class GameController {
       this.cancel();
       this.update({
         progress: loaded.progress,
-        phase: loaded.progress.session?.finished ? 'ended' : 'paused',
+        phase: loaded.progress.session?.finished
+          ? 'ended'
+          : loaded.progress.session?.roundActive && loaded.progress.session.points < 20
+            ? 'paused'
+            : 'levels',
         storageError: loaded.error ?? null,
         message: 'Progress changed in another tab. Use just one game tab.',
       });

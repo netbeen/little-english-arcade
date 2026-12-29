@@ -1,0 +1,65 @@
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 20px 0;
+  overflow: visible;
+  padding: 5px 4px 10px;
+}
+.level-card {
+  position: relative;
+  border: 2px solid #dddcd0;
+  border-radius: 14px;
+  background: var(--white);
+  text-align: left;
+  padding: 12px 12px 12px 46px;
+  min-height: 82px;
+}
+.level-card.selected {
+  border-color: var(--green);
+  background: #eaf1cf;
+  box-shadow: 0 3px 0 #bbcaab;
+}
+.level-number {
+  position: absolute;
+  left: 11px;
+  top: 15px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #e4e9d4;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+}
+.level-card strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.level-card small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+  font-size: 10px;
+}
+.panel:has(.level-picker) {
+  min-height: 410px;
+}
+.round-friends {
+  font-size: 36px;
+  margin: 15px 0;
+  letter-spacing: 12px;
+  animation: round-cheer 0.65s ease-in-out 3;
+}
+@keyframes round-cheer {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@media (max-width: 600px) {
+  .level-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
