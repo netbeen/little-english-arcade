@@ -286,9 +286,7 @@ export class GameController {
     this.update({
       phase: okay ? 'answering' : 'audio-error',
       message: okay
-        ? question.helped
-          ? 'Look at the spelling pieces. Find the word.'
-          : 'Choose a word, then press Enter.'
+        ? 'Choose a word, then press Enter.'
         : 'The word did not play. Ask a grown-up to check the sound.',
     });
   }
@@ -384,9 +382,7 @@ export class GameController {
     } else {
       this.update({
         phase: 'answering',
-        message: question.helped
-          ? 'Here is a hint. Find the highlighted word.'
-          : 'Try again. You can do it!',
+        message: 'Listen again and try another word. You can do it!',
       });
     }
   };

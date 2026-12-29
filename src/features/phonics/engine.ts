@@ -97,13 +97,8 @@ export function chooseQuestion(
   const words = lessons[level].words.filter((word) => available(word.text));
   if (!words.length) throw new Error('This level has no downloaded word recordings yet.');
   const unseen = words.filter((word) => !stats[word.text]?.introduced);
-  const introduced = words.length - unseen.length;
   let pool;
-  // Two modelled examples first; the rest are reserved for cumulative transfer.
-  if (introduced < 2 && unseen.length) {
-    mode = 'teach';
-    pool = unseen;
-  } else if (mode === 'review') {
+  if (mode === 'review') {
     pool = allWords.filter(
       (word) => word.lesson < level && stats[word.text]?.introduced && available(word.text),
     );
@@ -132,7 +127,8 @@ export function chooseQuestion(
     selected: 0,
     attempts: 0,
     recorded: false,
-    helped: mode === 'teach',
+    // New and familiar words both require listening; never provide an answer cue.
+    helped: false,
     solved: false,
   };
 }
@@ -273,7 +269,7 @@ export function answer(progress: Progress, now: number): Progress {
     next.points += 1;
     if (next.points === 20) next.roundsCompleted += 1;
     next.words = [...new Set([...session.words, question.target])];
-  } else if (updated.attempts >= 2) updated.helped = true;
+  }
   return { ...progress, session: next, events, stats };
 }
 export function selectRound(

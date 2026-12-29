@@ -120,6 +120,22 @@ describe('controller async contracts', () => {
     await resumed.start();
     expect(resumed.getSnapshot().phase).toBe('levels');
   });
+  it('uses only audio replay after repeated wrong answers, never answer-specific text', async () => {
+    const { controller } = setup();
+    await startRound(controller);
+    await flush();
+    const question = controller.getSnapshot().progress.session!.question!;
+    const wrong = question.options.findIndex((word) => word !== question.target);
+    controller.move(wrong - question.selected);
+    for (let i = 0; i < 3; i++) {
+      await controller.submit();
+      await flush();
+      expect(controller.getSnapshot().phase).toBe('answering');
+      expect(controller.getSnapshot().message).not.toMatch(/spelling|highlighted|hint/i);
+      expect(controller.getSnapshot().progress.session!.question!.helped).toBe(false);
+      expect(controller.getSnapshot().progress.session!.points).toBe(0);
+    }
+  });
   it('cycles three selectable helpers and applies tank when resuming without resetting time', async () => {
     const { controller, repository, audio } = setup();
     controller.selectTheme(-1);

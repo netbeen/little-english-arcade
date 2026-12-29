@@ -666,6 +666,100 @@ test('vehicle selection always precedes level selection and a child can change b
   expect((await saved(page)).session!.endAt).toBe(deadline);
 });
 
+test('unseen words and repeated errors never reveal the listening answer before success', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const before = await saved(page);
+  const question = before.session!.question!;
+  expect(question.mode).not.toBe('teach');
+  expect(question.helped).toBe(false);
+  const panel = page.getByRole('region', { name: 'Listening game' });
+  async function assertNoAnswerCue() {
+    await expect(page.locator('.sound-pieces')).toHaveCount(0);
+    await expect(page.getByLabel('Spelling pieces')).toHaveCount(0);
+    await expect(page.locator('.word-card.reveal, .word-card.correct')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Which word did you hear?' })).toBeVisible();
+    const cards = page.getByRole('group', { name: 'Word choices' });
+    const outsideChoices = await panel.evaluate((node) => {
+      const copy = node.cloneNode(true) as HTMLElement;
+      copy.querySelector('.choices')?.remove();
+      return copy.textContent ?? '';
+    });
+    expect(outsideChoices).not.toMatch(/spelling pieces|highlighted word|here is a hint/i);
+    expect(outsideChoices.split(/\W+/).filter((word) => word === question.target)).toHaveLength(0);
+    await expect(cards.getByRole('button', { name: question.target, exact: true })).toHaveCount(1);
+  }
+  await assertNoAnswerCue();
+  const wrong = question.options.find((word) => word !== question.target)!;
+  for (let i = 0; i < 3; i++) {
+    await choose(page, wrong);
+    await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+    await assertNoAnswerCue();
+    expect((await saved(page)).session!.points).toBe(0);
+    expect((await saved(page)).session!.question!.helped).toBe(false);
+  }
+  await page.keyboard.press('Space');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await assertNoAnswerCue();
+  expect((await saved(page)).events).toHaveLength(1);
+  await page.screenshot({ path: 'test-results/listening-no-answer-hint.png', fullPage: true });
+  await choose(page, question.target);
+  await expect(page.locator('[data-phase="reward"]')).toBeVisible();
+  await expect(page.locator('.word-card.correct')).toHaveText(question.target);
+  expect((await saved(page)).session!.points).toBe(1);
+  expect((await saved(page)).events[0].correct).toBe(false);
+  expect((await saved(page)).session!.endAt).toBe(before.session!.endAt);
+});
+
+test('legacy assisted save cannot reveal target spelling or target styling', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const legacy = await saved(page);
+  legacy.session!.lesson = 4;
+  legacy.session!.question = {
+    target: 'huff',
+    lesson: 4,
+    options: ['huff', 'hug', 'run'],
+    selected: 1,
+    mode: 'teach',
+    helped: true,
+    attempts: 0,
+    recorded: false,
+    solved: false,
+  };
+  await page.evaluate(({ key, progress }) => localStorage.setItem(key, JSON.stringify(progress)), {
+    key: STORAGE_KEY,
+    progress: legacy,
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await expect(page.locator('.sound-pieces, .word-card.reveal, .word-card.correct')).toHaveCount(0);
+  const target = page
+    .getByRole('group', { name: 'Word choices' })
+    .getByRole('button', { name: 'huff', exact: true });
+  await expect(target).toHaveAttribute('class', /word-card\s*$/);
+  await expect(page.getByRole('heading', { name: 'Which word did you hear?' })).toBeVisible();
+  await choose(page, 'hug');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await expect(page.locator('.sound-pieces, .word-card.reveal, .word-card.correct')).toHaveCount(0);
+  expect((await saved(page)).session!.endAt).toBe(legacy.session!.endAt);
+});
+
 test('timer and answer cards fit a small laptop viewport', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/');

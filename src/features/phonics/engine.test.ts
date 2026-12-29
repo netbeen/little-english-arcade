@@ -83,10 +83,13 @@ describe('curriculum boundaries', () => {
 });
 
 describe('question scheduling', () => {
-  it('models the first two words before independent practice', () => {
-    const first = chooseQuestion(1, {}, [], fixedRandom);
-    expect(first.mode).toBe('teach');
-    expect(first.helped).toBe(true);
+  it('starts unfamiliar words as independent listening rather than revealing modelled answers', () => {
+    for (const lesson of lessons) {
+      const first = chooseQuestion(lesson.id, {}, [], fixedRandom);
+      expect(first.mode).toBe('transfer');
+      expect(first.helped).toBe(false);
+      expect(first.solved).toBe(false);
+    }
   });
   it('reserves unseen words for transfer', () => {
     const stats = Object.fromEntries(
@@ -133,13 +136,17 @@ describe('answer accounting', () => {
     expect(retry.stats.map.firstCorrect).toBe(0);
     expect(retry.session!.points).toBe(1);
   });
-  it('provides help after two errors, without lowering the reward', () => {
-    const progress = practice();
+  it('keeps retries as listening questions, without revealing an answer or awarding progress', () => {
+    let progress = practice();
     progress.session!.question!.selected = 0;
-    const second = answer(answer(progress, 2000), 2100);
-    expect(second.session!.question!.helped).toBe(true);
-    second.session!.question!.selected = 1;
-    expect(answer(second, 2200).session!.points).toBe(1);
+    for (let i = 0; i < 5; i++) {
+      progress = answer(progress, 2000 + i * 100);
+      expect(progress.session!.question!.helped).toBe(false);
+      expect(progress.session!.question!.solved).toBe(false);
+      expect(progress.session!.points).toBe(0);
+    }
+    progress.session!.question!.selected = 1;
+    expect(answer(progress, 2700).session!.points).toBe(1);
   });
   it('does not count a modelled word as independently correct', () => {
     const progress = practice();

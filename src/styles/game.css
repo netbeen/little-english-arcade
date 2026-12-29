@@ -451,9 +451,6 @@ body::before {
   border-color: #669153;
   background: #dbeea5;
 }
-.word-card.reveal {
-  border-color: #8caa74;
-}
 .feedback {
   min-height: 31px;
   font-size: 16px;
@@ -466,21 +463,6 @@ body::before {
   color: var(--muted);
   font-size: 12px;
   margin-top: 5px;
-}
-.sound-pieces {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  font-size: 25px;
-  font-family: Arial, sans-serif;
-  margin: 10px 0;
-}
-.sound-pieces span {
-  padding: 7px 12px;
-  background: #edf1de;
-  border-radius: 9px;
-  border-bottom: 3px solid #9cae7d;
 }
 .footer {
   display: flex;

@@ -1,11 +1,11 @@
 import { missionFor } from '../missions';
 import { LevelPicker } from './LevelPicker';
 import { constructionProgress } from '../construction';
-import { lessons, themes, wordByText } from '../curriculum';
+import { lessons, themes } from '../curriculum';
 import type { GameController, Snapshot } from '../controller';
 
 const modeNames = {
-  teach: 'Meet a new word',
+  teach: 'Listening practice',
   practice: 'Today’s little practice',
   review: 'Hello, old friend!',
   transfer: 'Try a new word',
@@ -167,7 +167,7 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
     <>
       <span className="mode-pill">{modeNames[question.mode]}</span>
       <div className="question-top">
-        <h2>{question.mode === 'teach' ? 'Listen. Find the word.' : 'Which word did you hear?'}</h2>
+        <h2>Which word did you hear?</h2>
         <button
           className="sound-button"
           aria-label="Hear the word again"
@@ -177,18 +177,11 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
           ♫
         </button>
       </div>
-      {question.helped && (
-        <div className="sound-pieces" aria-label="Spelling pieces">
-          {wordByText.get(question.target)?.chunks.map((piece, index) => (
-            <span key={index}>{piece}</span>
-          ))}
-        </div>
-      )}
       <div className="choices" role="group" aria-label="Word choices">
         {question.options.map((word, index) => (
           <button
             key={word}
-            className={`word-card ${index === question.selected ? 'selected' : ''} ${question.solved && word === question.target ? 'correct' : ''} ${question.helped && word === question.target ? 'reveal' : ''} ${phase === 'retry' && index === question.selected ? 'incorrect' : ''}`}
+            className={`word-card ${index === question.selected ? 'selected' : ''} ${question.solved && word === question.target ? 'correct' : ''} ${phase === 'retry' && index === question.selected ? 'incorrect' : ''}`}
             aria-pressed={index === question.selected}
             aria-label={word}
             disabled={phase !== 'answering'}
@@ -204,11 +197,7 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
       <div className="feedback" aria-live="polite">
         {state.message}
       </div>
-      <div className="helper">
-        {question.helped
-          ? 'A little help is okay. Let’s try it together.'
-          : 'Need another listen? Press Space.'}
-      </div>
+      <div className="helper">Need another listen? Press Space.</div>
     </>
   );
 }
