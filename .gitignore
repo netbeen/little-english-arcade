@@ -1,5 +1,4 @@
 node_modules/
-public/audio/
 dist/
 coverage/
 playwright-report/

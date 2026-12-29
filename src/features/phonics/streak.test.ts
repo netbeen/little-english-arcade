@@ -4,14 +4,25 @@ import { initialProgress, progressSchema, type Progress, type Question } from '.
 import { cheeringFriends, earnsStreak } from './streak';
 
 const makeQuestion = (options: Partial<Question> = {}): Question => ({
-  target: 'map', lesson: 1, options: ['map', 'tap', 'mat'], selected: 0,
-  attempts: 0, helped: false, solved: false, recorded: false, mode: 'practice', ...options,
+  target: 'map',
+  lesson: 1,
+  options: ['map', 'tap', 'mat'],
+  selected: 0,
+  attempts: 0,
+  helped: false,
+  solved: false,
+  recorded: false,
+  mode: 'practice',
+  ...options,
 });
 function ready(): Progress {
   return beginSession({ ...initialProgress(), calibrated: true }, 0, 1000, 'test');
 }
 function correctQuestion(progress: Progress, overrides: Partial<Question> = {}) {
-  const prepared = { ...progress, session: { ...progress.session!, question: makeQuestion(overrides) } };
+  const prepared = {
+    ...progress,
+    session: { ...progress.session!, question: makeQuestion(overrides) },
+  };
   return answer(prepared, 2000);
 }
 

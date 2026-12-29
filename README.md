@@ -21,11 +21,11 @@ Listen to a recorded word, choose its spelling with Left/Right, then press Enter
 
 1. Run `nvm use` if you use nvm.
 2. Run `npm ci`.
-3. Run `npm run audio:sync` to fetch the credited human word recordings.
-4. Run `npm run audio:check` to verify the local audio cache.
+3. Run `npm run audio:check` to verify the required, versioned audio assets.
+4. If the check reports missing recordings, run `npm run audio:sync` and check again. This is a recovery/maintenance command, not a normal prerequisite for a complete clone.
 5. Run `npm run dev` and open the local address printed by Vite.
 
-The app is a React/TypeScript project, not a double-click HTML export. It has no server/API/key dependency at runtime. Audio assets are kept in `public/audio/`, ignored by Git, and can be reproduced using the checked-in manifest. **Source code remains readable and formatted; build output and dependencies are ignored.**
+The app is a React/TypeScript project, not a double-click HTML export. It has no server/API/key dependency at runtime. **`public/audio/` contains essential runtime assets and belongs in Git**, alongside its source/licence manifests. These media files are not compiled JavaScript, disposable caches or build output. A complete repository must include every recording required by `audio:check`, including `prompt-find.wav`, so a clone does not depend on third-party availability or expiring links. **Source code remains readable and formatted; build output and dependencies are ignored.**
 
 The source host may rate-limit downloads. The sync command honours Retry-After and can be rerun: already downloaded files are not downloaded again. Do not hand the game to a child until `audio:check` passes. Words without a verified recording are excluded as question targets, rather than silently falling back to synthetic speech.
 
@@ -42,7 +42,7 @@ The source host may rate-limit downloads. The sync command honours Retry-After a
 
 Before first play, open Parent Space and use **Test sound: dog / mat / map**. These are human dictionary recordings at their original speed. They are mostly US English, with a few UK recordings where needed. They are not studio-recorded phonics lessons; a parent's listening review is still valuable. Hints show spelling groups, not IPA or invented letter-name audio.
 
-Each prompt is a complete listening turn: **“Can you help me find…” + the recorded word**. The short instruction is generated speech; target words remain the credited human recordings. Both parts are decoded before playback and answers stay locked until the full question ends. Space replays the question; a correct-answer recap reads only the word. Keep a backup of `public/audio/prompt-find.wav`: its download link may expire.
+Each prompt is a complete listening turn: **“Can you help me find…” + the recorded word**. The short instruction is generated speech; target words remain the credited human recordings. Both parts are decoded before playback and answers stay locked until the full question ends. Space replays the question; a correct-answer recap reads only the word. Keep `public/audio/prompt-find.wav` under version control: its source link may expire and is provenance, not a runtime dependency.
 
 ### Engineering layout
 
@@ -92,4 +92,4 @@ This is not tamper-proof parental control: clearing storage, using another origi
 
 Recordings are independent assets from Wikimedia Commons. Every included recording retains its exact source URL, credited author, licence, dialect and unchanged status in `src/services/pronunciations.json`; the Parent Space credit list exposes the same information. Most are CC BY-SA 3.0; some are public domain or other free licences. Respect the **per-file licence**, including attribution/share-alike when distributing adaptations. Do not relicense recordings as application source.
 
-Audio files are not committed to the repository. If publishing a static build, include its copied audio directory and this attribution information. No Oxford illustrations, stories or proprietary recordings are copied.
+Commit the audio files together with their attribution manifests. If publishing a static build, include its copied audio directory and this attribution information. Core assets must not be omitted merely because their media format is binary. No Oxford illustrations, stories or proprietary recordings are copied.

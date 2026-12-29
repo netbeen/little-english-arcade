@@ -53,7 +53,14 @@ export function App({ controller }: { controller: GameController }) {
             theme={session?.theme ?? state.theme}
             points={session?.points ?? 0}
             rewarding={state.phase === 'reward' && !state.parentOpen}
-            celebratingStreak={state.phase === 'reward' && !state.parentOpen && session?.question && earnsStreak(session.question) ? session.streak : 0}
+            celebratingStreak={
+              state.phase === 'reward' &&
+              !state.parentOpen &&
+              session?.question &&
+              earnsStreak(session.question)
+                ? session.streak
+                : 0
+            }
           />
           <section className="panel" data-phase={state.phase} aria-label="Listening game">
             <GamePanel state={state} controller={controller} />

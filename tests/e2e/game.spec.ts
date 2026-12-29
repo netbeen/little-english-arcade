@@ -161,6 +161,76 @@ test('twentieth scoop clears the pile and opens the road', async ({ page }) => {
   expect((await saved(page)).session!.points).toBe(20);
 });
 
+test('two first-try answers trigger a visual streak without extra scoops; a mistake resets it', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const deadline = (await saved(page)).session!.endAt;
+  await choose(page, (await saved(page)).session!.question!.target);
+  await expect(page.locator('[data-phase="reward"]')).toBeVisible();
+  await expect(page.getByTestId('streak-celebration')).toHaveCount(0);
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  expect((await saved(page)).session!.streak).toBe(1);
+  await choose(page, (await saved(page)).session!.question!.target);
+  const cheer = page.getByTestId('streak-celebration');
+  await expect(cheer).toBeVisible();
+  await expect(cheer).toContainText('Great streak!');
+  await expect(cheer).toContainText('×2');
+  await expect(cheer.locator('.cheering-friend')).toHaveCount(2);
+  await expect(cheer.locator('.firework-burst')).toHaveCount(2);
+  const rewarded = await saved(page);
+  expect(rewarded.session!.points).toBe(2);
+  expect(rewarded.session!.streak).toBe(2);
+  expect(rewarded.session!.endAt).toBe(deadline);
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await expect(cheer).toHaveCount(0);
+  const q = (await saved(page)).session!.question!;
+  await choose(page, q.options.find((word) => word !== q.target)!);
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  expect((await saved(page)).session!.streak).toBe(0);
+  await choose(page, q.target);
+  await expect(page.locator('[data-phase="reward"]')).toBeVisible();
+  await expect(cheer).toHaveCount(0);
+  expect((await saved(page)).session!.points).toBe(3);
+});
+
+test('large streaks remain bounded and reduced motion keeps a static reward', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const progress = await saved(page);
+  progress.session!.streak = 12;
+  progress.session!.bestStreak = 12;
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), {
+    key: STORAGE_KEY,
+    value: progress,
+  });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Enter Continue our adventure' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await choose(page, (await saved(page)).session!.question!.target);
+  const cheer = page.getByTestId('streak-celebration');
+  await expect(cheer).toContainText('×13');
+  await expect(cheer.locator('.cheering-friend')).toHaveCount(6);
+  expect(
+    await cheer
+      .locator('.cheering-friend')
+      .first()
+      .evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('none');
+  const badgeBox = await cheer.boundingBox();
+  const answersBox = await page.getByRole('group', { name: 'Word choices' }).boundingBox();
+  expect(badgeBox!.y + badgeBox!.height).toBeLessThan(answersBox!.y);
+});
+
 test('timer and answer cards fit a small laptop viewport', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/');

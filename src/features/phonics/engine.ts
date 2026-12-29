@@ -249,7 +249,12 @@ export function answer(progress: Progress, now: number): Progress {
   }
   // Streaks are presentation-only: no bonus scoops, time or learning credit.
   if (!correct) next.streak = 0;
-  else if (!question.recorded && question.attempts === 0 && !question.helped && question.mode !== 'teach') {
+  else if (
+    !question.recorded &&
+    question.attempts === 0 &&
+    !question.helped &&
+    question.mode !== 'teach'
+  ) {
     next.streak += 1;
     next.bestStreak = Math.max(next.bestStreak, next.streak);
   }
