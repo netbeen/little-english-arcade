@@ -1,13 +1,9 @@
-import {
-  constructionProgress,
-  DIG_CYCLE_MS,
-  LEVEL_CELEBRATION_MS,
-  TRUCK_DRIVE_MS,
-} from './construction';
+import { DIG_CYCLE_MS, LEVEL_CELEBRATION_MS, TRUCK_DRIVE_MS } from './construction';
 import type { AudioPort } from '../../services/audio';
 import type { ProgressRepository } from '../../services/storage';
 import { STORAGE_KEY } from '../../services/storage';
-import { lessons } from './curriculum';
+import { lessons, themes } from './curriculum';
+import { missionFor, rewardMessage } from './missions';
 import { createParentChallenge, solveParentChallenge, type ParentChallenge } from './parentGate';
 import {
   answer,
@@ -51,6 +47,8 @@ export class GameController {
   private readonly random: () => number;
   private readonly delay: (milliseconds: number) => Promise<void>;
   private disposed = false;
+  private startSource: 'home' | 'levels' | 'paused' = 'home';
+  private parentReturnPhase: Phase = 'home';
 
   constructor(private readonly dependencies: Dependencies) {
     const wallStart = Date.now();
@@ -66,13 +64,7 @@ export class GameController {
     if (progress.session && remaining(progress.session, now) === 0) progress = endSession(progress);
     this.snapshot = {
       progress,
-      phase: progress.session?.finished
-        ? 'ended'
-        : progress.session
-          ? progress.session.roundActive && progress.session.points < 20
-            ? 'home'
-            : 'levels'
-          : 'home',
+      phase: progress.session?.finished ? 'ended' : 'home',
       theme: progress.session?.theme ?? 0,
       selectedLevel: progress.session?.lesson ?? progress.settings.lesson,
       parentChallenge: createParentChallenge(this.random),
@@ -152,8 +144,14 @@ export class GameController {
   };
 
   selectTheme = (direction: number): void => {
-    if (!['home', 'levels'].includes(this.snapshot.phase)) return;
-    this.update({ theme: (this.snapshot.theme + direction + 5) % 5 });
+    if (this.snapshot.phase !== 'home') return;
+    const index = Math.max(
+      0,
+      themes.findIndex((theme) => theme.value === this.snapshot.theme),
+    );
+    this.update({
+      theme: themes[(((index + direction) % themes.length) + themes.length) % themes.length].value,
+    });
   };
 
   selectLevel = (level: number): void => {
@@ -168,7 +166,14 @@ export class GameController {
     if (this.snapshot.parentOpen || this.snapshot.blocked || this.snapshot.storageError) return;
     if (!['home', 'levels', 'paused', 'audio-error'].includes(this.snapshot.phase)) return;
     if (this.snapshot.progress.session?.finished) return;
-    const selectingLevel = this.snapshot.phase === 'levels';
+    if (
+      this.snapshot.phase === 'home' ||
+      this.snapshot.phase === 'levels' ||
+      this.snapshot.phase === 'paused'
+    )
+      this.startSource = this.snapshot.phase;
+    const choosingVehicle = this.startSource === 'home';
+    const selectingLevel = this.startSource === 'levels';
     const generation = ++this.generation;
     this.update({ phase: 'speaking', message: 'Getting the sound ready…' });
     let ready = false;
@@ -190,13 +195,20 @@ export class GameController {
       progress = beginSession(progress, this.snapshot.theme, this.clock(), crypto.randomUUID());
       if (!this.commit(progress)) return;
     }
+    if (choosingVehicle) {
+      if (!this.guard()) return;
+      this.update({ phase: 'levels', message: 'Now choose your English level.' });
+      return;
+    }
     if (selectingLevel) {
       if (!this.guard()) return;
       const sameRound =
         progress.session!.roundActive &&
         progress.session!.points < 20 &&
         progress.session!.lesson === this.snapshot.selectedLevel;
-      if (!sameRound)
+      if (sameRound)
+        progress = { ...progress, session: { ...progress.session!, theme: this.snapshot.theme } };
+      else
         progress = selectRound(
           progress,
           this.snapshot.selectedLevel,
@@ -204,7 +216,11 @@ export class GameController {
           this.clock(),
         );
       if (!this.commit(progress)) return;
-    } else if (progress.session && !progress.session.roundActive) {
+    } else if (progress.session && this.snapshot.theme !== progress.session.theme) {
+      progress = { ...progress, session: { ...progress.session, theme: this.snapshot.theme } };
+      if (!this.commit(progress)) return;
+    }
+    if (!selectingLevel && progress.session && !progress.session.roundActive) {
       this.update({ phase: 'levels', message: '' });
       return;
     }
@@ -220,7 +236,7 @@ export class GameController {
     if (!this.guard()) return;
     const session = this.snapshot.progress.session!;
     if (session.points >= 20 || !session.roundActive) {
-      this.returnToLevels();
+      this.returnToVehicles();
       return;
     }
     let progress: Progress;
@@ -310,17 +326,18 @@ export class GameController {
       !this.commit(result, {
         phase: correct ? 'reward' : 'retry',
         message: correct
-          ? constructionProgress(result.session!.points).complete
-            ? 'Road cleared! Here come our friends!'
-            : `Scoop ${constructionProgress(result.session!.points).scoops} of 20. A little less mud!`
+          ? rewardMessage(result.session!.theme, result.session!.points)
           : 'Nearly! Let’s listen again.',
       })
     )
       return;
     const generation = ++this.generation;
     const animationDone = correct ? this.delay(DIG_CYCLE_MS) : Promise.resolve();
-    if (result.settings.soundEffects)
+    if (result.settings.soundEffects) {
       this.dependencies.audio.effect(correct, result.settings.volume);
+      if (correct && result.session!.theme === 4)
+        this.dependencies.audio.cannon?.(result.settings.volume);
+    }
     await this.delay(430);
     if (!this.valid(generation)) return;
     let okay = false;
@@ -345,7 +362,10 @@ export class GameController {
       await animationDone;
       if (!this.valid(generation)) return;
       if (result.session!.points >= 20) {
-        this.update({ phase: 'celebrating', message: 'You cleared the road! Hooray!' });
+        this.update({
+          phase: 'celebrating',
+          message: missionFor(result.session!.theme).celebration,
+        });
         const fireworksDone = this.delay(LEVEL_CELEBRATION_MS);
         try {
           await this.dependencies.audio.celebrate(
@@ -357,9 +377,9 @@ export class GameController {
         if (!this.valid(generation)) return;
         await fireworksDone;
         if (!this.valid(generation)) return;
-        this.update({ phase: 'driving', message: 'Road open! Here comes our delivery truck.' });
+        this.update({ phase: 'driving', message: missionFor(result.session!.theme).finale });
         await this.delay(TRUCK_DRIVE_MS);
-        if (this.valid(generation)) this.returnToLevels();
+        if (this.valid(generation)) this.returnToVehicles();
       } else this.advance();
     } else {
       this.update({
@@ -371,20 +391,21 @@ export class GameController {
     }
   };
 
-  private returnToLevels(): void {
+  private returnToVehicles(): void {
     if (!this.guard()) return;
     const progress = this.snapshot.progress;
     this.commit(
       { ...progress, session: { ...progress.session!, roundActive: false, question: null } },
       {
-        phase: 'levels',
+        phase: 'home',
         selectedLevel: progress.session!.lesson,
-        message: 'Choose our next adventure!',
+        message: 'Choose a vehicle, then choose your next English level!',
       },
     );
   }
 
   backToLevels = (): void => {
+    if (this.snapshot.phase === 'home') return;
     if (
       this.snapshot.parentOpen ||
       this.snapshot.blocked ||
@@ -396,7 +417,22 @@ export class GameController {
     this.update({
       phase: 'levels',
       selectedLevel: this.snapshot.progress.session!.lesson,
-      message: 'Choose any level. Pick the same level to continue your road.',
+      message: 'Choose any level. Pick the same level to continue your mission.',
+    });
+  };
+
+  backToVehicles = (): void => {
+    if (
+      this.snapshot.parentOpen ||
+      this.snapshot.blocked ||
+      this.snapshot.storageError ||
+      !this.guard()
+    )
+      return;
+    this.cancel();
+    this.update({
+      phase: 'home',
+      message: 'Choose your vehicle. Your progress and time are saved.',
     });
   };
 
@@ -408,7 +444,7 @@ export class GameController {
     if (this.snapshot.parentOpen || !this.guard()) return;
     this.cancel();
     this.update({
-      phase: this.snapshot.phase === 'levels' ? 'levels' : 'paused',
+      phase: ['home', 'levels'].includes(this.snapshot.phase) ? this.snapshot.phase : 'paused',
       message: 'Take a quiet moment. Your progress is saved.',
     });
   };
@@ -422,6 +458,7 @@ export class GameController {
     });
   };
   openParent = (): void => {
+    if (!this.snapshot.parentOpen) this.parentReturnPhase = this.snapshot.phase;
     this.cancel();
     this.update({
       parentOpen: true,
@@ -436,11 +473,11 @@ export class GameController {
       parentOpen: false,
       phase: session?.finished
         ? 'ended'
-        : session
-          ? session.roundActive && session.points < 20
+        : ['home', 'levels'].includes(this.parentReturnPhase)
+          ? this.parentReturnPhase
+          : session?.roundActive && session.points < 20
             ? 'paused'
-            : 'levels'
-          : 'home',
+            : 'home',
       parentUnlocked: false,
       message: '',
     });
@@ -468,9 +505,8 @@ export class GameController {
       return;
     this.cancel();
     const progress = renewParentTime(this.snapshot.progress, this.clock(), crypto.randomUUID());
-    const continuing = progress.session!.roundActive && progress.session!.points < 20;
     this.commit(progress, {
-      phase: continuing ? 'paused' : 'levels',
+      phase: 'home',
       parentOpen: false,
       parentUnlocked: false,
       message: '',
@@ -507,6 +543,11 @@ export class GameController {
     if (event.code === 'KeyL' && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       if (!event.repeat) this.backToLevels();
+      return;
+    }
+    if (event.code === 'KeyV' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      if (!event.repeat) this.backToVehicles();
       return;
     }
     if (
@@ -565,11 +606,7 @@ export class GameController {
       this.cancel();
       this.update({
         progress: loaded.progress,
-        phase: loaded.progress.session?.finished
-          ? 'ended'
-          : loaded.progress.session?.roundActive && loaded.progress.session.points < 20
-            ? 'paused'
-            : 'levels',
+        phase: loaded.progress.session?.finished ? 'ended' : 'home',
         storageError: loaded.error ?? null,
         message: 'Progress changed in another tab. Use just one game tab.',
       });

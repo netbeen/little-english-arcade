@@ -79,6 +79,68 @@ function setup() {
 }
 
 describe('controller async contracts', () => {
+  it('requires vehicle then level on every resumed start and lets children return to vehicles', async () => {
+    const { controller } = setup();
+    await startRound(controller);
+    await flush();
+    const before = structuredClone(controller.getSnapshot().progress.session!);
+    controller.backToVehicles();
+    expect(controller.getSnapshot().phase).toBe('home');
+    controller.backToLevels();
+    expect(controller.getSnapshot().phase).toBe('home');
+    controller.selectTheme(-1);
+    await controller.start();
+    expect(controller.getSnapshot().phase).toBe('levels');
+    expect(controller.getSnapshot().progress.session!.question).toEqual(before.question);
+    await controller.start();
+    await flush();
+    expect(controller.getSnapshot().phase).toBe('answering');
+    expect(controller.getSnapshot().progress.session!.theme).toBe(4);
+    expect(controller.getSnapshot().progress.session!.endAt).toBe(before.endAt);
+  });
+  it('sends a completed mission back to vehicle selection before the next level', async () => {
+    const { controller, repository, audio } = setup();
+    await startRound(controller);
+    await flush();
+    repository.progress.session!.points = 19;
+    const resumed = new GameController({
+      repository,
+      audio,
+      now: () => 2000,
+      delay: () => Promise.resolve(),
+    });
+    await startRound(resumed);
+    await flush();
+    const question = resumed.getSnapshot().progress.session!.question!;
+    resumed.move(question.options.indexOf(question.target) - question.selected);
+    await resumed.submit();
+    await flush();
+    expect(resumed.getSnapshot().phase).toBe('home');
+    expect(resumed.getSnapshot().progress.session!.roundActive).toBe(false);
+    await resumed.start();
+    expect(resumed.getSnapshot().phase).toBe('levels');
+  });
+  it('cycles three selectable helpers and applies tank when resuming without resetting time', async () => {
+    const { controller, repository, audio } = setup();
+    controller.selectTheme(-1);
+    expect(controller.getSnapshot().theme).toBe(4);
+    controller.selectTheme(1);
+    expect(controller.getSnapshot().theme).toBe(0);
+    await startRound(controller);
+    await flush();
+    const original = structuredClone(controller.getSnapshot().progress.session!);
+    repository.progress.session!.points = 7;
+    const resumed = new GameController({ repository, audio, now: () => 2000 });
+    resumed.selectTheme(-1);
+    await resumed.start();
+    expect(resumed.getSnapshot().phase).toBe('levels');
+    await resumed.start();
+    await flush();
+    expect(resumed.getSnapshot().progress.session!.theme).toBe(4);
+    expect(resumed.getSnapshot().progress.session!.points).toBe(7);
+    expect(resumed.getSnapshot().progress.session!.endAt).toBe(original.endAt);
+    expect(resumed.getSnapshot().progress.session!.question).toEqual(original.question);
+  });
   it('does not start the clock when no English audio is available', async () => {
     const { audio, controller } = setup();
     audio.available = false;
@@ -133,6 +195,8 @@ describe('controller async contracts', () => {
     const deadline = repository.progress.session!.endAt;
     const resumed = new GameController({ audio, repository, now: () => 10000 });
     await resumed.start();
+    expect(resumed.getSnapshot().phase).toBe('levels');
+    await resumed.start();
     await flush();
     expect(resumed.getSnapshot().progress.session!.endAt).toBe(deadline);
   });
@@ -174,7 +238,7 @@ describe('controller async contracts', () => {
     expect(renewed.points).toBe(before.points);
     expect(renewed.question).toEqual(before.question);
     expect(renewed.lesson).toBe(before.lesson);
-    expect(controller.getSnapshot().phase).toBe('paused');
+    expect(controller.getSnapshot().phase).toBe('home');
   });
   it('requires a fresh verification if time expires while Parent Space is unlocked', async () => {
     const { controller, setTime } = setup();

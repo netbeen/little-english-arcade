@@ -1,0 +1,151 @@
+.tank-muzzle {
+  opacity: 0;
+}
+.tank-firing .tank-muzzle {
+  animation: tank-flash 2.4s ease-out both;
+}
+.tank-firing .tank-actor {
+  animation: tank-recoil 2.4s ease-out both;
+}
+.tank-firing .tank-turret {
+  animation: turret-recoil 2.4s ease-out both;
+}
+.tank-shell {
+  opacity: 0;
+  animation: tank-shot 2.4s linear both;
+}
+.castle-impact {
+  opacity: 0;
+  animation: castle-impact 2.4s ease-out both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.castle-falling-block {
+  opacity: 0;
+  animation: castle-fall 2.4s ease-in both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.tank-victory .tank-actor {
+  animation: tank-parade 3s ease-in-out 0.1s both;
+}
+.tank-victory-banner {
+  animation: banner-in 0.5s ease-out both;
+}
+@keyframes tank-flash {
+  0%,
+  5%,
+  16%,
+  100% {
+    opacity: 0;
+  }
+  6%,
+  12% {
+    opacity: 0.9;
+  }
+}
+@keyframes tank-recoil {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  9% {
+    transform: translateX(-13px);
+  }
+  30% {
+    transform: translateX(0);
+  }
+}
+@keyframes turret-recoil {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  9% {
+    transform: translateX(-7px);
+  }
+  24% {
+    transform: translateX(0);
+  }
+}
+@keyframes tank-shot {
+  0%,
+  7% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  8% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  43% {
+    opacity: 1;
+    transform: translate(130px, 44px);
+  }
+  46%,
+  100% {
+    opacity: 0;
+    transform: translate(130px, 44px);
+  }
+}
+@keyframes castle-impact {
+  0%,
+  43% {
+    opacity: 0;
+  }
+  46% {
+    opacity: 0.8;
+    scale: 0.5;
+  }
+  65% {
+    opacity: 0.3;
+    scale: 1.8;
+  }
+  80%,
+  100% {
+    opacity: 0;
+    scale: 2;
+  }
+}
+@keyframes castle-fall {
+  0%,
+  45% {
+    opacity: 0;
+    transform: translateY(0) rotate(0);
+  }
+  47% {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+  78% {
+    opacity: 0.8;
+    transform: translateY(75px) rotate(25deg);
+  }
+  94%,
+  100% {
+    opacity: 0;
+    transform: translateY(80px) rotate(25deg);
+  }
+}
+@keyframes tank-parade {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(170px);
+  }
+}
+.reduced .tank-shell,
+.reduced .castle-impact,
+.reduced .castle-falling-block {
+  animation: none;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tank-shell,
+  .castle-impact,
+  .castle-falling-block {
+    animation: none;
+    opacity: 0;
+  }
+}

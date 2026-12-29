@@ -171,15 +171,39 @@ export const lessons: Lesson[] = chapters.map(([title, reference, sounds, vocabu
   words: vocabulary.split(' ').map((text) => ({ text, lesson: id, chunks: segment(text) })),
 }));
 
+export function difficultyFor(lesson: number): string {
+  if (lesson <= 6) return '1 · First sounds';
+  if (lesson <= 8) return '2 · Consonant pairs';
+  if (lesson <= 12) return '3 · Vowel teams';
+  if (lesson <= 14) return '4 · Consonant blends';
+  return '5 · New spellings';
+}
+
 export const allWords = lessons.flatMap((lesson) => lesson.words);
 export const wordByText = new Map(allWords.map((word) => [word.text, word]));
 
 export const themes = [
-  { id: 'digger', name: 'Digger', icon: '🚜', mission: 'Clear the mud. Build a little road.' },
-  { id: 'fire', name: 'Fire engine', icon: '🚒', mission: 'Bring the rescue supplies to town.' },
-  { id: 'truck', name: 'Truck', icon: '🚚', mission: 'Load the boxes. Help the new garage.' },
-  { id: 'plane', name: 'Plane', icon: '✈️', mission: 'Carry supplies to a friendly island.' },
-  { id: 'tank', name: 'Tank', icon: '🛞', mission: 'Clear a path. Launch a colourful ball.' },
+  {
+    value: 0,
+    id: 'digger',
+    name: 'Digger',
+    icon: '🚜',
+    mission: 'Clear the mud. Build a little road.',
+  },
+  {
+    value: 1,
+    id: 'fire',
+    name: 'Fire engine',
+    icon: '🚒',
+    mission: 'Spray the water. Put out the fire!',
+  },
+  {
+    value: 4,
+    id: 'tank',
+    name: 'Tank',
+    icon: '🛡️',
+    mission: 'Hit the enemy castle. Complete 20 hits!',
+  },
 ] as const;
 export type ThemeId = (typeof themes)[number]['id'];
 

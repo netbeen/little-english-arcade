@@ -53,6 +53,10 @@
   margin-top: 5px;
   font-size: 10px;
 }
+.level-card .level-difficulty {
+  color: var(--green);
+  font-weight: 700;
+}
 .panel:has(.level-picker) {
   min-height: 410px;
 }

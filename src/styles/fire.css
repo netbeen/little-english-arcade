@@ -1,0 +1,90 @@
+.fire-scene .flame-shape {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}
+.rescue-water {
+  opacity: 0;
+  animation: rescue-spray 2.4s ease-out both;
+}
+.water-drops {
+  animation: water-flow 0.5s linear 4;
+}
+.water-splash {
+  animation: rescue-splash 0.6s ease-out 3;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.fire-spraying .fire-engine-actor {
+  animation: pump-work 2.4s ease-in-out both;
+}
+.fire-returning .fire-engine-actor {
+  animation: return-to-station 3s ease-in-out 0.1s both;
+}
+.rescue-banner {
+  animation: banner-in 0.5s ease-out both;
+}
+@keyframes rescue-spray {
+  0%,
+  9% {
+    opacity: 0;
+  }
+  17%,
+  72% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes water-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -38;
+  }
+}
+@keyframes rescue-splash {
+  0%,
+  100% {
+    opacity: 0.3;
+    scale: 0.8;
+  }
+  50% {
+    opacity: 0.9;
+    scale: 1.2;
+  }
+}
+@keyframes pump-work {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  28%,
+  65% {
+    transform: translateY(-2px);
+  }
+  45%,
+  80% {
+    transform: translateY(0);
+  }
+}
+@keyframes return-to-station {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-410px);
+  }
+}
+.reduced .rescue-water {
+  animation: none;
+  opacity: 0.75;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rescue-water {
+    animation: none;
+    opacity: 0.75;
+  }
+}

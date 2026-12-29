@@ -123,7 +123,9 @@ test('reload preserves deadline, pause keeps clock, expiry cannot restart', asyn
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   const before = (await saved(page)).session!;
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Enter Continue our adventure' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enter Choose an English level' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   expect((await saved(page)).session!.endAt).toBe(before.endAt);
@@ -177,7 +179,7 @@ test('parent dialog is keyboard accessible and changes affect next session only'
   await page.getByRole('button', { name: 'Authorize next 5 minutes' }).click();
   expect((await saved(page)).session!.finished).toBe(false);
   expect((await saved(page)).session!.endAt).toBeGreaterThan(deadline);
-  await expect(page.locator('[data-phase="paused"]')).toBeVisible();
+  await expect(page.locator('[data-phase="home"]')).toBeVisible();
 });
 
 test('audio absence blocks starting without creating a session', async ({ page }) => {
@@ -203,7 +205,9 @@ test('twentieth scoop clears the pile and opens the road', async ({ page }) => {
     value: progress,
   });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Enter Continue our adventure' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enter Choose an English level' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   const target = (await saved(page)).session!.question!.target;
@@ -234,9 +238,12 @@ test('twentieth scoop clears the pile and opens the road', async ({ page }) => {
       .getByTestId('delivery-truck')
       .evaluate((node) => getComputedStyle(node).animationName),
   ).toBe('drive-through');
-  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
   expect(cheerRequests.length).toBe(1);
   const deadline = (await saved(page)).session!.endAt;
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
@@ -300,7 +307,9 @@ test('large streaks remain bounded and reduced motion keeps a static reward', as
     value: progress,
   });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Enter Continue our adventure' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enter Choose an English level' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
   await choose(page, (await saved(page)).session!.question!.target);
@@ -371,6 +380,290 @@ test('child can return to level selection and resume or switch without extra tim
   expect(switched.session!.endAt).toBe(before.session!.endAt);
   await page.getByRole('button', { name: 'L Back to levels' }).click();
   await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+});
+
+test('only three helpers are selectable, tank previews and fires exactly once after a correct answer', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  const helpers = page.getByRole('group', { name: 'Choose a vehicle' });
+  await expect(helpers.getByRole('button')).toHaveCount(3);
+  await expect(helpers.getByRole('button', { name: 'Truck', exact: true })).toHaveCount(0);
+  await expect(helpers.getByRole('button', { name: 'Plane', exact: true })).toHaveCount(0);
+  await page.keyboard.press('ArrowLeft');
+  await expect(helpers.getByRole('button', { name: 'Tank', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByTestId('tank-mission')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const before = await saved(page);
+  expect(before.session!.theme).toBe(4);
+  await expect(page.getByTestId('dirt-pile')).toHaveCount(0);
+  await expect(page.getByTestId('delivery-truck')).toHaveCount(0);
+  const q = before.session!.question!;
+  await choose(page, q.options.find((word) => word !== q.target)!);
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await expect(page.getByTestId('enemy-castle')).toHaveAttribute('data-remaining', '20');
+  await expect(page.getByTestId('tank-shell')).toHaveCount(0);
+  await choose(page, q.target);
+  await expect(page.locator('[data-phase="reward"]')).toBeVisible();
+  await expect(page.getByTestId('tank-shell')).toHaveCount(1);
+  expect(
+    await page.getByTestId('tank-shell').evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('tank-shot');
+  await expect(page.getByTestId('enemy-castle')).toHaveAttribute('data-remaining', '19');
+  expect((await saved(page)).session!.points).toBe(1);
+  expect((await saved(page)).session!.endAt).toBe(before.session!.endAt);
+  await page.screenshot({ path: 'test-results/tank-one-hit.png', fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+test('tank hit twenty leaves rubble, celebrates first, then drives the tank and returns to levels', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const before = await saved(page);
+  before.session!.points = 19;
+  await page.evaluate(({ key, progress }) => localStorage.setItem(key, JSON.stringify(progress)), {
+    key: STORAGE_KEY,
+    progress: before,
+  });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Enter Choose an English level' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await expect(page.getByTestId('castle-block')).toHaveCount(1);
+  await choose(page, (await saved(page)).session!.question!.target);
+  await expect(page.getByTestId('enemy-castle')).toHaveAttribute('data-remaining', '0');
+  await expect(page.getByTestId('castle-block')).toHaveCount(0);
+  await expect(page.getByTestId('castle-rubble').locator('rect')).toHaveCount(20);
+  await expect(page.getByTestId('level-celebration')).toBeVisible();
+  await expect(page.getByTestId('level-celebration')).toContainText(
+    'You defeated the enemy castle!',
+  );
+  expect(
+    await page.getByTestId('working-tank').evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('none');
+  await expect(page.locator('[data-phase="driving"]')).toBeVisible();
+  await expect(page.getByTestId('level-celebration')).toHaveCount(0);
+  await expect(page.getByText('VICTORY! WELL DONE!')).toBeVisible();
+  await expect(page.getByTestId('delivery-truck')).toHaveCount(0);
+  expect(
+    await page.getByTestId('working-tank').evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('tank-parade');
+  await page.screenshot({ path: 'test-results/tank-victory.png', fullPage: true });
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  expect((await saved(page)).session!.endAt).toBe(before.session!.endAt);
+});
+
+test('changing helper on a saved home screen applies to the same level without losing progress or time', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await choose(page, (await saved(page)).session!.question!.target);
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const before = await saved(page);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Enter Choose an English level' })).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('tank-mission')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const after = await saved(page);
+  expect(after.session!.theme).toBe(4);
+  expect(after.session!.points).toBe(1);
+  expect(after.session!.question).toEqual(before.session!.question);
+  expect(after.session!.endAt).toBe(before.session!.endAt);
+  await expect(page.getByTestId('enemy-castle')).toHaveAttribute('data-remaining', '19');
+});
+
+test('reduced motion keeps tank progress visible without firing movement', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await choose(page, (await saved(page)).session!.question!.target);
+  await expect(page.locator('[data-phase="reward"]')).toBeVisible();
+  expect(
+    await page.getByTestId('tank-shell').evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('none');
+  expect(
+    await page.getByTestId('working-tank').evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('none');
+  await expect(page.getByTestId('enemy-castle')).toHaveAttribute('data-remaining', '19');
+  expect((await saved(page)).session!.points).toBe(1);
+});
+
+test('fire engine sprays only after a correct answer and puts out one flame', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('fire-mission')).toBeVisible();
+  await expect(page.getByTestId('fire-flame')).toHaveCount(20);
+  await expect(page.getByTestId('dirt-pile')).toHaveCount(0);
+  await expect(page.getByTestId('delivery-truck')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const before = await saved(page);
+  const question = before.session!.question!;
+  await choose(page, question.options.find((word) => word !== question.target)!);
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await expect(page.getByTestId('water-spray')).toHaveCount(0);
+  await expect(page.getByTestId('fire-target')).toHaveAttribute('data-remaining', '20');
+  await choose(page, question.target);
+  await expect(page.locator('[data-phase="reward"]')).toBeVisible();
+  await expect(page.getByTestId('water-spray')).toHaveCount(1);
+  expect(
+    await page.getByTestId('water-spray').evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('rescue-spray');
+  await expect(page.getByTestId('fire-target')).toHaveAttribute('data-remaining', '19');
+  await expect(page.getByTestId('fire-flame')).toHaveCount(19);
+  expect((await saved(page)).session!.points).toBe(1);
+  expect((await saved(page)).session!.endAt).toBe(before.session!.endAt);
+  await page.screenshot({ path: 'test-results/fire-one-spray.png', fullPage: true });
+  await page.keyboard.press('l');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await expect(page.getByTestId('fire-target')).toHaveAttribute('data-remaining', '19');
+  expect((await saved(page)).session!.endAt).toBe(before.session!.endAt);
+  expect(errors).toEqual([]);
+});
+
+test('twentieth spray puts out all fire, celebrates before the fire engine returns to its station', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const before = await saved(page);
+  before.session!.points = 19;
+  await page.evaluate(({ key, progress }) => localStorage.setItem(key, JSON.stringify(progress)), {
+    key: STORAGE_KEY,
+    progress: before,
+  });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Enter Choose an English level' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await expect(page.getByTestId('fire-flame')).toHaveCount(1);
+  await choose(page, (await saved(page)).session!.question!.target);
+  await expect(page.getByTestId('fire-target')).toHaveAttribute('data-remaining', '0');
+  await expect(page.getByTestId('fire-flame')).toHaveCount(0);
+  await expect(page.locator('.fire-smoke')).toHaveCount(0);
+  await expect(page.getByTestId('rescue-shed')).toBeVisible();
+  await expect(page.getByTestId('level-celebration')).toBeVisible();
+  await expect(page.getByTestId('level-celebration')).toContainText('You put out the fire!');
+  expect(
+    await page
+      .getByTestId('working-fire-engine')
+      .evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('none');
+  await expect(page.locator('[data-phase="driving"]')).toBeVisible();
+  await expect(page.getByTestId('level-celebration')).toHaveCount(0);
+  await expect(page.getByText('FIRE OUT! THANK YOU!')).toBeVisible();
+  await expect(page.getByTestId('delivery-truck')).toHaveCount(0);
+  expect(
+    await page
+      .getByTestId('working-fire-engine')
+      .evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('return-to-station');
+  await page.screenshot({ path: 'test-results/fire-complete.png', fullPage: true });
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  expect((await saved(page)).session!.endAt).toBe(before.session!.endAt);
+});
+
+test('reduced motion keeps the spray static and still extinguishes a flame', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await choose(page, (await saved(page)).session!.question!.target);
+  await expect(page.locator('[data-phase="reward"]')).toBeVisible();
+  expect(
+    await page.getByTestId('water-spray').evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('none');
+  await expect(page.getByTestId('fire-target')).toHaveAttribute('data-remaining', '19');
+  expect((await saved(page)).session!.points).toBe(1);
+});
+
+test('vehicle selection always precedes level selection and a child can change both with keyboard', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await expect(page.getByTestId('selected-vehicle')).toHaveText('Your vehicle: Fire engine');
+  const deadline = (await saved(page)).session!.endAt;
+  const grid = page.getByRole('group', { name: 'Choose a level' });
+  await expect(grid.locator('.level-difficulty').first()).toHaveText('1 · First sounds');
+  await expect(grid.locator('.level-difficulty').last()).toHaveText('5 · New spellings');
+  await page.keyboard.press('v');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('l');
+  await expect(page.locator('[data-phase="home"]')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('selected-vehicle')).toHaveText('Your vehicle: Tank');
+  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowRight');
+  await page.screenshot({ path: 'test-results/vehicle-level-picker.png', fullPage: true });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const before = await saved(page);
+  expect(before.session!.theme).toBe(4);
+  expect(before.session!.lesson).toBe(9);
+  expect(before.session!.endAt).toBe(deadline);
+  await page.keyboard.press('v');
+  await expect(page.locator('[data-phase="home"]')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  expect((await saved(page)).session!.theme).toBe(0);
+  expect((await saved(page)).session!.question).toEqual(before.session!.question);
+  expect((await saved(page)).session!.endAt).toBe(deadline);
 });
 
 test('timer and answer cards fit a small laptop viewport', async ({ page }) => {

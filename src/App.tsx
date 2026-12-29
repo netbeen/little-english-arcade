@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore, useMemo, type CSSProperties } from 'react';
+import { missionFor } from './features/phonics/missions';
 import { GentleMusic } from './services/music';
 import { formatTime, remaining } from './features/phonics/engine';
 import type { GameController } from './features/phonics/controller';
@@ -19,7 +20,7 @@ export function App({ controller }: { controller: GameController }) {
       state.progress.settings.music &&
         hasTime &&
         !state.parentOpen &&
-        ['answering', 'levels', 'driving'].includes(state.phase),
+        ['answering', 'home', 'levels', 'driving'].includes(state.phase),
       state.progress.settings.musicVolume,
     );
   }, [
@@ -65,7 +66,11 @@ export function App({ controller }: { controller: GameController }) {
         <LearningSidebar state={state} />
         <main className="main">
           <GameScene
-            theme={session?.theme ?? state.theme}
+            theme={
+              ['home', 'levels'].includes(state.phase)
+                ? state.theme
+                : (session?.theme ?? state.theme)
+            }
             points={session?.points ?? 0}
             rewarding={state.phase === 'reward' && !state.parentOpen}
             driving={state.phase === 'driving' && !state.parentOpen}
@@ -97,15 +102,23 @@ export function App({ controller }: { controller: GameController }) {
         <span>
           <kbd>Esc</kbd> quiet moment
         </span>
-        {session && !session.finished && (
+        {session && !session.finished && !['home', 'levels'].includes(state.phase) && (
           <button className="levels-nav" data-game-nav onClick={controller.backToLevels}>
             <kbd>L</kbd> Back to levels
+          </button>
+        )}
+        {session && !session.finished && state.phase !== 'home' && (
+          <button className="levels-nav" data-game-nav onClick={controller.backToVehicles}>
+            <kbd>V</kbd> Back to vehicles
           </button>
         )}
         <span className="quiet">No rush · No rankings · No microphone</span>
       </footer>
       {state.phase === 'celebrating' && !state.parentOpen && (
-        <LevelCelebration reducedMotion={state.progress.settings.reduceMotion} />
+        <LevelCelebration
+          reducedMotion={state.progress.settings.reduceMotion}
+          message={missionFor(session?.theme ?? state.theme).celebration}
+        />
       )}
       {state.parentOpen && <ParentSpace state={state} controller={controller} />}
     </div>

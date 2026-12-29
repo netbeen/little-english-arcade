@@ -6,8 +6,13 @@ Small games, big English adventures. A keyboard-first English-learning playgroun
 
 Listen to a recorded word, choose its spelling with Left/Right, then press Enter. Each correct answer gives the digger one scoop: lower the bucket, lift the soil, turn, and tip it into a trailer. The pile visibly shrinks. **Twenty scoops clear a road**. Completion is explicitly sequenced: the last scoop finishes, full-viewport fireworks and cheering play, the overlay closes, the delivery truck drives through, and then level selection returns. The truck does not move during the fireworks interlude. Celebrations respect reduced-motion settings.
 
+- **Every round uses two explicit choices:** Step 1 selects Digger / Fire engine / Tank, Step 2 selects an English level, then play begins. Saved games never skip Step 2. After completion or parent renewal, Step 1 appears again. V goes back to vehicles; L returns directly to levels during play. Same-level selection resumes unfinished progress, different levels start a fresh mission, and neither choice resets the allowance.
+- Level cards show five original difficulty bands: First sounds, Consonant pairs, Vowel teams, Consonant blends and New spellings. These are game labels, not official Oxford reading levels. Every vehicle can play every level.
 - Entire game and parent interface in English.
-- Five vehicle themes, independent of learning difficulty.
+- Three playable helpers: Digger, Fire engine and Tank, independent of learning difficulty. Truck and Plane are no longer selectable. The small delivery truck remains only as the road-clear completion prop; it never appears in the tank or fire rescue mission.
+- **Fire rescue mission:** each correct answer starts one water spray and extinguishes one of twenty flame patches. Both the flame count and size shrink, while the shed remains intact. Twenty sprays put out all fire and smoke, followed by full-screen cheering/fireworks, the fire engine returning to its station, and free level selection. No people or animals are in the fire, no frightening siren, and no extra progress from streaks.
+- **Tank castle mission:** a correct answer fires one cartoon shell, the barrel recoils, the castle shows an impact and loses one of twenty masonry blocks. Twenty hits leave rubble, followed by full-screen cheering/fireworks, a tank victory parade, then free level selection. No people, injury, realistic weapon sound or extra progress from streaks.
+- Vehicle selection previews immediately and also applies when resuming a saved level. Legacy removed-vehicle saves fall back to Digger, while legacy Tank ID 4 remains Tank; learning progress and the five-minute deadline are preserved.
 - Freely choose any of the eighteen cumulative practice chapters, inspired by part of the Floppy’s Phonics progression. All cards expand naturally with document scrolling; there is no nested scrolling panel. Complete 20 question slots (retries allowed), enjoy the cheer and celebration, then choose the next level.
 - Demonstrations, cumulative review and unseen-word transfer within the selected level; no forced age-based unlocking.
 - A fixed five-minute parent-controlled allowance across levels. The right-hand countdown shows the child how much playtime is left; it is not a per-level race. Reloads, pauses, celebrations and level selection do not extend it.
@@ -36,6 +41,7 @@ The source host may rate-limit downloads. The sync command honours Retry-After a
 | Left / Right             | Choose a vehicle or a word                                                                      |
 | Enter                    | Start, confirm or resume                                                                        |
 | L                        | Back to levels; same level resumes, a different level starts a new road; allowance never resets |
+| V                        | Back to vehicles, then select an English level; no time reset                                   |
 | Space                    | Hear the current word again                                                                     |
 | Escape                   | Quiet moment; countdown continues                                                               |
 | Ctrl/Command + Shift + P | Parent Space                                                                                    |
@@ -52,7 +58,8 @@ Each prompt is a complete listening turn: **“Can you help me find…” + the 
 - `src/features/phonics/engine.ts` — pure, deterministic question/answer/progression rules.
 - `src/features/phonics/controller.ts` — async orchestration, cancellation, lifecycle and time enforcement.
 - `src/features/phonics/construction.ts` — twenty-scoop mission state and soil geometry.
-- `src/features/phonics/components/` — focused React views and editable SVG artwork.
+- `src/features/phonics/missions.ts` — theme-specific mission language and deterministic twenty-block castle progress.
+- `src/features/phonics/components/` — focused React views and editable SVG artwork, including `TankMission.tsx`.
 - `src/services/audio.ts` — local recorded-word playback and generated reward/error tones.
 - `src/services/storage.ts` — versioned local persistence; corrupt records are not silently overwritten.
 - `src/services/pronunciations.json` — source URLs, authors, licences and dialects for recordings.

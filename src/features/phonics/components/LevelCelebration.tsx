@@ -15,7 +15,13 @@ const positions = [
 ];
 
 /** A viewport-sized interlude, separate from the later truck-driving phase. */
-export function LevelCelebration({ reducedMotion }: { reducedMotion: boolean }) {
+export function LevelCelebration({
+  reducedMotion,
+  message = 'You cleared the road!',
+}: {
+  reducedMotion: boolean;
+  message?: string;
+}) {
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -75,7 +81,7 @@ export function LevelCelebration({ reducedMotion }: { reducedMotion: boolean }) 
       <div className="celebration-message">
         <span>20 / 20 · LEVEL COMPLETE</span>
         <h2>Hooray!</h2>
-        <p>You cleared the road!</p>
+        <p>{message}</p>
         <div className="celebration-friends" aria-hidden="true">
           🐰 🐻 🐼 🦊
         </div>

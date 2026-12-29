@@ -1,3 +1,4 @@
+import { missionFor } from '../missions';
 import { LevelPicker } from './LevelPicker';
 import { constructionProgress } from '../construction';
 import { lessons, themes, wordByText } from '../curriculum';
@@ -15,6 +16,7 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
   const { progress, phase } = state;
   const session = progress.session;
   const question = session?.question;
+  const mission = missionFor(session?.theme ?? state.theme);
   if (state.blocked)
     return (
       <div className="hold-message">
@@ -34,36 +36,43 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
   if (phase === 'driving')
     return (
       <>
-        <span className="mode-pill">ROAD OPEN</span>
-        <h2>Here comes our delivery truck!</h2>
-        <p>Thanks for clearing the road, little builder.</p>
+        <span className="mode-pill">
+          {mission.fire ? 'FIRE OUT' : mission.castle ? 'VICTORY' : 'ROAD OPEN'}
+        </span>
+        <h2>{mission.finaleTitle}</h2>
+        <p>{mission.finale}</p>
       </>
     );
   if (phase === 'celebrating')
     return (
       <>
         <span className="mode-pill">LEVEL COMPLETE</span>
-        <h2>Hooray! You cleared the road!</h2>
+        <h2>Hooray! {mission.complete}</h2>
         <div className="round-friends" aria-hidden="true">
           🐰 🐻 🐼 🦊
         </div>
-        <p>20 jobs done. Our friends can go through!</p>
+        <p>{mission.celebration}</p>
         <p>Next, you can choose another adventure.</p>
       </>
     );
   if (phase === 'home')
     return (
       <>
-        <span className="mode-pill">LISTEN · CHOOSE · BUILD</span>
+        <span className="mode-pill">STEP 1 · CHOOSE YOUR VEHICLE</span>
         <h2>Pick your helper. Let’s go!</h2>
-        <p>A little listening. A little building. A big smile.</p>
+        <p>Choose your vehicle first. Then pick an English level.</p>
         <div className="vehicle-row" role="group" aria-label="Choose a vehicle">
-          {themes.map((theme, index) => (
+          {themes.map((theme) => (
             <button
               key={theme.id}
-              className={`vehicle-button ${index === state.theme ? 'selected' : ''}`}
-              aria-pressed={index === state.theme}
-              onClick={() => controller.selectTheme(index - state.theme)}
+              className={`vehicle-button ${theme.value === state.theme ? 'selected' : ''}`}
+              aria-pressed={theme.value === state.theme}
+              onClick={() =>
+                controller.selectTheme(
+                  themes.findIndex((item) => item.value === theme.value) -
+                    themes.findIndex((item) => item.value === state.theme),
+                )
+              }
             >
               <span className="vehicle-icon" aria-hidden="true">
                 {theme.icon}
@@ -74,11 +83,11 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
         </div>
         <button className="primary" onClick={() => void controller.start()}>
           <kbd>Enter</kbd>
-          {session?.roundActive && session.points < 20
-            ? 'Continue our adventure'
-            : 'Choose an adventure'}
+          Choose an English level
         </button>
-        <p>Pick any level. Take your time. There is no race.</p>
+        <p role="status">{themes.find((theme) => theme.value === state.theme)?.mission}</p>
+        {state.message && <p role="status">{state.message}</p>}
+        <p>Every vehicle can play every level. You choose!</p>
       </>
     );
   if (phase === 'ended')
@@ -86,7 +95,7 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
       <>
         <span className="mode-pill">TODAY’S LITTLE ADVENTURE</span>
         <h2>Let’s check with a grown-up</h2>
-        <p>Your road and your progress are safe.</p>
+        <p>Your mission and your progress are safe.</p>
         <div className="results">
           <div className="result-tile">
             <b>{session?.points ?? 0}</b>
@@ -97,8 +106,8 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
             <span>words we met</span>
           </div>
           <div className="result-tile">
-            <b>{Math.floor((session?.points ?? 0) / 20)}</b>
-            <span>roads built</span>
+            <b>{session?.roundsCompleted ?? 0}</b>
+            <span>missions completed</span>
           </div>
         </div>
         <div className="word-list">
@@ -206,6 +215,8 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
 
 export function LearningSidebar({ state }: { state: Snapshot }) {
   const session = state.progress.session;
+  const selecting = ['home', 'levels'].includes(state.phase);
+  const placement = !selecting && session?.placement;
   const lesson =
     lessons[
       state.phase === 'levels'
@@ -229,21 +240,20 @@ export function LearningSidebar({ state }: { state: Snapshot }) {
       </p>
       <div className="rule-card">
         <div className="eyebrow">
-          {session?.placement
+          {placement
             ? 'CREW CHECK-IN'
             : `CHAPTER ${String(lesson.id + 1).padStart(2, '0')} / ${lessons.length}`}
         </div>
-        <div className="lesson-name">
-          {session?.placement ? 'Find a comfy start' : lesson.title}
-        </div>
+        <div className="lesson-name">{placement ? 'Find a comfy start' : lesson.title}</div>
         <div className="sound-tags">
-          {(session?.placement ? ['map', 'tap', 'lap'] : lesson.sounds).map((sound) => (
+          {(placement ? ['map', 'tap', 'lap'] : lesson.sounds).map((sound) => (
             <span key={sound}>{sound}</span>
           ))}
         </div>
         <div className="progress-label">
-          {Math.floor((session?.points ?? 0) / 20)} roads built ·{' '}
-          {constructionProgress(session?.points ?? 0).scoops}/20 scoops
+          {session?.roundsCompleted ?? 0} missions completed ·{' '}
+          {constructionProgress(session?.points ?? 0).scoops}/20{' '}
+          {missionFor(selecting ? state.theme : (session?.theme ?? state.theme)).unit}
         </div>
         <div className="stamps" aria-hidden="true">
           {Array.from({ length: 5 }, (_, index) => (

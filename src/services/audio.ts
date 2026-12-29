@@ -19,6 +19,7 @@ export interface AudioPort {
   prompt(word: string, volume: number, slow?: boolean): Promise<boolean>;
   speak(text: string, volume: number, slow?: boolean): Promise<boolean>;
   celebrate(volume: number): Promise<boolean>;
+  cannon?(volume: number): void;
   effect(correct: boolean, volume: number): void;
   stop(): void;
 }
@@ -168,6 +169,30 @@ export class RecordedAudio implements AudioPort {
     } catch {
       return false;
     }
+  }
+
+  /** Short, quiet cartoon pop; no loud realistic weapon sample. */
+  cannon(volume: number): void {
+    const context = this.context;
+    if (!context || volume <= 0) return;
+    const note = context.createOscillator();
+    const gain = context.createGain();
+    note.type = 'sine';
+    note.frequency.setValueAtTime(150, context.currentTime);
+    note.frequency.exponentialRampToValueAtTime(65, context.currentTime + 0.18);
+    gain.gain.setValueAtTime(0, context.currentTime);
+    gain.gain.linearRampToValueAtTime(volume * 0.12, context.currentTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.22);
+    note.connect(gain);
+    gain.connect(context.destination);
+    this.sources.push(note);
+    note.onended = () => {
+      this.sources = this.sources.filter((item) => item !== note);
+      note.disconnect();
+      gain.disconnect();
+    };
+    note.start();
+    note.stop(context.currentTime + 0.24);
   }
 
   effect(correct: boolean, volume: number): void {

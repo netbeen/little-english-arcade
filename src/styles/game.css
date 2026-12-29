@@ -321,15 +321,6 @@ body::before {
 .reward .cargo {
   animation: pop 0.6s ease-out 2;
 }
-.reward .plane {
-  animation: flight 1.8s ease-in-out;
-}
-.reward .ball {
-  animation: ball 1.5s ease-out;
-}
-.ball {
-  opacity: 0;
-}
 .spark {
   opacity: 0;
 }
@@ -705,24 +696,6 @@ kbd {
     opacity: 0.5;
   }
 }
-@keyframes flight {
-  50% {
-    transform: translate(35px, -22px);
-  }
-}
-@keyframes ball {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0);
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(170px, -80px);
-  }
-}
 @keyframes spark {
   30% {
     opacity: 1;
@@ -901,7 +874,7 @@ kbd {
 .construction-scene.reward .working-vehicle .bucket-dirt {
   animation: bucket-load 2.4s linear 1 both;
 }
-.construction-scene.reward .working-vehicle {
+.construction-scene.theme-digger.reward .working-vehicle {
   animation: tip-turn 2.4s ease-in-out 1 both;
   transform-origin: 455px 300px;
 }

@@ -1,6 +1,8 @@
 import { memo, useEffect, useState } from 'react';
 import { constructionProgress, pileDimensions } from '../construction';
 import { StreakCelebration } from './StreakCelebration';
+import { FireMission } from './FireMission';
+import { TankMission } from './TankMission';
 import { themes, type ThemeId } from '../curriculum';
 
 function Wheels({ positions }: { positions: number[] }) {
@@ -75,7 +77,7 @@ function Landscape() {
     </>
   );
 }
-function Vehicle({ id }: { id: ThemeId }) {
+function Vehicle({ id }: { id: ThemeId | 'truck' }) {
   if (id === 'digger')
     return (
       <g className="vehicle-body">
@@ -143,14 +145,8 @@ function Vehicle({ id }: { id: ThemeId }) {
         <rect x="502" y="209" width="20" height="8" rx="4" fill="#7eb5ba" />
         <circle cx="540" cy="275" r="4" fill="#435b4b" />
         <path d="M548 282q7 5 13 0" fill="none" stroke="#435b4b" strokeWidth="3" />
-        <path
-          className="water"
-          d="M479 181Q603 136 654 234"
-          stroke="#a0d5de"
-          strokeWidth="8"
-          strokeDasharray="5 9"
-          fill="none"
-        />
+        <path d="M485 224l43-5" stroke="#9caaa0" strokeWidth="8" strokeLinecap="round" />
+        <path d="M527 214l8 8" stroke="#607e78" strokeWidth="7" strokeLinecap="round" />
       </g>
     );
   if (id === 'truck')
@@ -175,23 +171,6 @@ function Vehicle({ id }: { id: ThemeId }) {
         <path d="M561 283q5 4 10 0" fill="none" stroke="#3f5846" strokeWidth="3" />
       </g>
     );
-  if (id === 'plane')
-    return (
-      <g className="vehicle-body">
-        <g className="plane">
-          <path d="M360 220l-42-67 35-1 67 63" fill="#e4aa52" />
-          <path d="M346 212h227q38 1 46 26-14 20-49 20H369q-29-8-23-46" fill="#f7dfa1" />
-          <path d="M441 217l42-86 39 1-19 93" fill="#789f99" />
-          <path d="M447 253l66 60h39l-39-70" fill="#8bb1aa" />
-          <rect x="547" y="213" width="23" height="16" rx="5" fill="#7faaa8" />
-          <rect x="578" y="219" width="18" height="13" rx="5" fill="#7faaa8" />
-          <circle cx="526" cy="228" r="6" fill="#8bb5b0" />
-          <circle cx="503" cy="228" r="6" fill="#8bb5b0" />
-          <circle cx="480" cy="228" r="6" fill="#8bb5b0" />
-          <path d="M596 238q9 8 17 0" stroke="#8b835f" strokeWidth="3" fill="none" />
-        </g>
-      </g>
-    );
   return (
     <g className="vehicle-body">
       <rect x="338" y="278" width="220" height="49" rx="24" fill="#435941" />
@@ -202,12 +181,14 @@ function Vehicle({ id }: { id: ThemeId }) {
         </g>
       ))}
       <path d="M352 278l20-37h153l26 37Z" fill="#b0bc74" />
-      <path d="M402 241v-32q0-10 12-10h73q13 0 13 13v29" fill="#9fab68" />
-      <path d="M490 215h99" stroke="#86975c" strokeWidth="19" strokeLinecap="round" />
-      <rect x="420" y="194" width="34" height="8" rx="4" fill="#70834b" />
-      <circle cx="439" cy="220" r="4" fill="#3e563c" />
-      <path d="M451 228q8 6 14 0" stroke="#3e563c" strokeWidth="3" fill="none" />
-      <circle className="ball" cx="600" cy="215" r="9" fill="#eaaa68" />
+      <g className="tank-turret">
+        <path d="M402 241v-32q0-10 12-10h73q13 0 13 13v29" fill="#9fab68" />
+        <path d="M490 215h99" stroke="#86975c" strokeWidth="19" strokeLinecap="round" />
+        <rect x="420" y="194" width="34" height="8" rx="4" fill="#70834b" />
+        <circle cx="439" cy="220" r="4" fill="#3e563c" />
+        <path d="M451 228q8 6 14 0" stroke="#3e563c" strokeWidth="3" fill="none" />
+        <path className="tank-muzzle" d="M589 208l14-6-3 13 9 9-16 1-7 10-3-17Z" fill="#e9c778" />
+      </g>
     </g>
   );
 }
@@ -225,7 +206,7 @@ export const GameScene = memo(function GameScene({
   driving: boolean;
   celebratingStreak: number;
 }) {
-  const vehicle = themes[theme];
+  const vehicle = themes.find((item) => item.value === theme) ?? themes[0];
   const progress = constructionProgress(points);
   const [displayedPoints, setDisplayedPoints] = useState(points);
   useEffect(() => {
@@ -240,9 +221,31 @@ export const GameScene = memo(function GameScene({
   const shown = constructionProgress(displayedPoints);
   const dimensions = pileDimensions(shown.remaining);
   const roadClear = progress.complete && displayedPoints === points;
+  if (vehicle.id === 'fire')
+    return (
+      <FireMission
+        points={points}
+        rewarding={rewarding}
+        driving={driving}
+        streak={celebratingStreak}
+      >
+        <Vehicle id="fire" />
+      </FireMission>
+    );
+  if (vehicle.id === 'tank')
+    return (
+      <TankMission
+        points={points}
+        rewarding={rewarding}
+        driving={driving}
+        streak={celebratingStreak}
+      >
+        <Vehicle id="tank" />
+      </TankMission>
+    );
   return (
     <div
-      className={`scene construction-scene ${rewarding ? 'reward digging' : ''} ${driving ? 'truck-driving' : ''}`}
+      className={`scene construction-scene theme-${vehicle.id} ${rewarding ? 'reward digging' : ''} ${driving ? 'truck-driving' : ''}`}
       key={`${theme}-${rewarding ? points : driving ? 'driving' : 'idle'}`}
     >
       <div className="scene-tag">ROAD RESCUE · {vehicle.name.toUpperCase()}</div>
