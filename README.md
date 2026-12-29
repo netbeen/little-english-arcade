@@ -1,0 +1,95 @@
+# Little English Arcade
+
+Small games, big English adventures. A keyboard-first English-learning playground for young children.
+
+### First game: Phonics Construction Crew
+
+Listen to a recorded word, choose its spelling with Left/Right, then press Enter. Each correct answer gives the digger one scoop: lower the bucket, lift the soil, turn, and tip it into a trailer. The pile visibly shrinks. **Twenty scoops clear a road**, followed by a delivery-truck celebration.
+
+- Entire game and parent interface in English.
+- Five vehicle themes, independent of learning difficulty.
+- Eighteen cumulative practice chapters, inspired by part of the Floppy’s Phonics progression.
+- Gentle six-word warm-up, demonstrations, cumulative review and unseen-word transfer.
+- Default five-minute session; always-visible timer; no extra time from reloads, pauses or background tabs.
+- **Streak cheer:** two or more independent first-try correct answers show “Great streak! ×N”, cheering animal friends and gentle fireworks. At most six friends/bursts appear at once; the numeric streak remains exact. Wrong answers reset the streak, while replays and pauses do not. Assisted demonstrations are neutral and retries never rebuild a streak. Rewards never add scoops, time or learning credit; reduced-motion settings keep a static badge.
+- Parent gate, configurable duration/chapter, progress export and reduced motion.
+- No child account, microphone, ads, ranking or analytics.
+
+### Requirements and quick start
+
+**Node.js 24 or newer**. The repository includes `.nvmrc` and `.node-version`.
+
+1. Run `nvm use` if you use nvm.
+2. Run `npm ci`.
+3. Run `npm run audio:sync` to fetch the credited human word recordings.
+4. Run `npm run audio:check` to verify the local audio cache.
+5. Run `npm run dev` and open the local address printed by Vite.
+
+The app is a React/TypeScript project, not a double-click HTML export. It has no server/API/key dependency at runtime. Audio assets are kept in `public/audio/`, ignored by Git, and can be reproduced using the checked-in manifest. **Source code remains readable and formatted; build output and dependencies are ignored.**
+
+The source host may rate-limit downloads. The sync command honours Retry-After and can be rerun: already downloaded files are not downloaded again. Do not hand the game to a child until `audio:check` passes. Words without a verified recording are excluded as question targets, rather than silently falling back to synthetic speech.
+
+### Controls
+
+| Key                      | Action                             |
+| ------------------------ | ---------------------------------- |
+| Left / Right             | Choose a vehicle or a word         |
+| Enter                    | Start, confirm or resume           |
+| Space                    | Hear the current word again        |
+| Escape                   | Quiet moment; countdown continues  |
+| Ctrl/Command + Shift + P | Parent Space                       |
+| Tab                      | Normal accessible focus navigation |
+
+Before first play, open Parent Space and use **Test sound: dog / mat / map**. These are human dictionary recordings at their original speed. They are mostly US English, with a few UK recordings where needed. They are not studio-recorded phonics lessons; a parent's listening review is still valuable. Hints show spelling groups, not IPA or invented letter-name audio.
+
+Each prompt is a complete listening turn: **“Can you help me find…” + the recorded word**. The short instruction is generated speech; target words remain the credited human recordings. Both parts are decoded before playback and answers stay locked until the full question ends. Space replays the question; a correct-answer recap reads only the word. Keep a backup of `public/audio/prompt-find.wav`: its download link may expire.
+
+### Engineering layout
+
+- `src/features/phonics/curriculum.ts` — original cumulative word data and placement prompts.
+- `src/features/phonics/model.ts` — TypeScript types and Zod validation at the storage boundary.
+- `src/features/phonics/engine.ts` — pure, deterministic question/answer/progression rules.
+- `src/features/phonics/controller.ts` — async orchestration, cancellation, lifecycle and time enforcement.
+- `src/features/phonics/construction.ts` — twenty-scoop mission state and soil geometry.
+- `src/features/phonics/components/` — focused React views and editable SVG artwork.
+- `src/services/audio.ts` — local recorded-word playback and generated reward/error tones.
+- `src/services/storage.ts` — versioned local persistence; corrupt records are not silently overwritten.
+- `src/services/pronunciations.json` — source URLs, authors, licences and dialects for recordings.
+- `scripts/` — reproducible audio download and validation, no opaque generated application code.
+- `tests/e2e/` — keyboard, audio failures, timer, persistence and parent-flow browser tests.
+
+A new mini-game should get its own feature directory, curriculum/state rules and tests; it can reuse the audio/storage interfaces. Keep learning rules separate from animation and theme selection.
+
+### Quality commands
+
+- `npm run typecheck` — strict TypeScript checks.
+- `npm run lint` — ESLint and React Hooks rules.
+- `npm run format:check` — Prettier source formatting.
+- `npm test` — deterministic Vitest unit tests.
+- `npm run test:e2e` — Playwright using installed Chrome locally; CI uses Chromium.
+- `npm run build` — validate and produce `dist/`.
+- `npm run preview` — preview the build.
+
+Browser audio fixtures exercise decoding and control flow; they do **not** prove pronunciation accuracy. Real assets must also pass `audio:check`, and parents should audition the key words. Node dependencies are pinned and a lockfile is included.
+
+### Learning design and limits
+
+The curriculum is inspired by the [Floppy’s Phonics Teaching Progression Overview](https://cdn.oxfordowl.co.uk/2023/05/31/13/03/27/0ea1977a-a6be-4307-9628-3dc2056a7fd6/Floppys_Phonics_Teaching%20Progression_Chart.pdf). It is an original, **partial practice sequence**, not a licensed Oxford game or a complete reproduction of the programme. Some extension spellings, exception words, sentence reading and comprehension are not taught here.
+
+Game chapters broadly cover short words, consonant digraphs, vowel digraphs/trigraphs, adjacent consonants and selected alternative/split spellings. Distractors are cumulative and homophones are never competing answers. First attempts, assisted demonstrations and retries are kept distinct. Progression requires multiple sessions and successful new-word transfers, but is a scheduling heuristic, **not a reading-level assessment**. Do not equate finishing this game with mastering Oxford Reading Tree.
+
+Recommended use: short play alongside kindergarten instruction, a few aloud-reading checks with a parent, and shared books/conversations about word meaning. Difficulty follows demonstrated performance, not age or rare words memorised earlier.
+
+### Privacy, storage and time
+
+Records are stored only in the browser's localStorage; there is no upload. Exports contain game attempts and settings, not the child's name or birthday. After downloading assets, gameplay does not contact an audio service. The setup script contacts Wikimedia to retrieve publicly licensed word recordings and downloads the separately generated instruction from the source recorded in `prompt-audio.json`.
+
+The session stores an absolute deadline and a last-seen timestamp. Reloading resumes the same session; returning after expiry shows the rest screen. Quiet mode and Parent Space do not extend time. The last thirty seconds do not start another question. A completed session needs parent authorization before another starts. Web Locks prevent concurrent writable tabs in supported browsers.
+
+This is not tamper-proof parental control: clearing storage, using another origin/browser, modifying local data or manipulating system time can bypass local controls. The arithmetic parent gate is an age-appropriate friction mechanism, not authentication.
+
+### Audio rights
+
+Recordings are independent assets from Wikimedia Commons. Every included recording retains its exact source URL, credited author, licence, dialect and unchanged status in `src/services/pronunciations.json`; the Parent Space credit list exposes the same information. Most are CC BY-SA 3.0; some are public domain or other free licences. Respect the **per-file licence**, including attribution/share-alike when distributing adaptations. Do not relicense recordings as application source.
+
+Audio files are not committed to the repository. If publishing a static build, include its copied audio directory and this attribution information. No Oxford illustrations, stories or proprietary recordings are copied.

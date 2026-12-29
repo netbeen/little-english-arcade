@@ -1,0 +1,82 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import type { CSSProperties } from 'react';
+import type { GameController } from './features/phonics/controller';
+import { remaining, formatTime } from './features/phonics/engine';
+import { GameScene } from './features/phonics/components/GameScene';
+import { GamePanel, LearningSidebar } from './features/phonics/components/GamePanel';
+import { earnsStreak } from './features/phonics/streak';
+import { ParentSpace } from './features/phonics/components/ParentSpace';
+
+export function App({ controller }: { controller: GameController }) {
+  const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+  useEffect(() => controller.connect(), [controller]);
+  const session = state.progress.session;
+  const milliseconds = session
+    ? remaining(session, state.now)
+    : state.progress.settings.minutes * 60000;
+  const duration = session?.duration ?? state.progress.settings.minutes * 60000;
+  const warning = Boolean(session && !session.finished && milliseconds <= 30000);
+  return (
+    <div className={`app ${state.progress.settings.reduceMotion ? 'reduced' : ''}`}>
+      <header className="header">
+        <div className="logo" aria-hidden="true">
+          a
+        </div>
+        <div className="brand">
+          little english arcade<small>SMALL GAMES. BIG ADVENTURES.</small>
+        </div>
+        <button
+          className="parent-link"
+          data-parent-trigger
+          onClick={controller.openParent}
+          title="Ctrl / Command + Shift + P"
+        >
+          Parent Space
+        </button>
+        <div className={`timer ${warning ? 'warning' : ''}`} aria-label="Session time remaining">
+          <div
+            className="clock-ring"
+            style={{ '--left': `${(milliseconds / duration) * 100}%` } as CSSProperties}
+          />
+          <div>
+            <strong data-testid="timer">{formatTime(milliseconds)}</strong>
+            <small>
+              {session?.finished ? 'Time to rest' : warning ? 'Heading home' : 'Little steps'}
+            </small>
+          </div>
+        </div>
+      </header>
+      <div className="layout">
+        <LearningSidebar state={state} />
+        <main className="main">
+          <GameScene
+            theme={session?.theme ?? state.theme}
+            points={session?.points ?? 0}
+            rewarding={state.phase === 'reward' && !state.parentOpen}
+            celebratingStreak={state.phase === 'reward' && !state.parentOpen && session?.question && earnsStreak(session.question) ? session.streak : 0}
+          />
+          <section className="panel" data-phase={state.phase} aria-label="Listening game">
+            <GamePanel state={state} controller={controller} />
+          </section>
+        </main>
+      </div>
+      <footer className="footer">
+        <span>
+          <kbd>←</kbd>
+          <kbd>→</kbd> choose
+        </span>
+        <span>
+          <kbd>Enter</kbd> confirm
+        </span>
+        <span>
+          <kbd>Space</kbd> hear again
+        </span>
+        <span>
+          <kbd>Esc</kbd> quiet moment
+        </span>
+        <span className="quiet">No rush · No rankings · No microphone</span>
+      </footer>
+      {state.parentOpen && <ParentSpace state={state} controller={controller} />}
+    </div>
+  );
+}

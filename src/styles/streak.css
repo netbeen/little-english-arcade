@@ -1,0 +1,61 @@
+.streak-celebration {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(42%, 360px);
+  z-index: 3;
+  text-align: center;
+  pointer-events: none;
+}
+
+.streak-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: #fff7d9ee;
+  color: #456d44;
+  border: 1px solid #e5cc82;
+  border-radius: 20px;
+  padding: 4px 13px;
+  box-shadow: 0 3px 0 #cfb87025;
+  position: relative;
+  z-index: 1;
+  animation: cheer-arrive .25s ease-out both;
+}
+
+.streak-label span { font-size: 12px; font-weight: 750; }
+.streak-label strong { font-size: 23px; font-variant-numeric: tabular-nums; }
+.cheering-friends { display: flex; justify-content: center; gap: 4px; margin-top: 4px; position: relative; z-index: 1; }
+.cheering-friend { font-size: clamp(19px, 2.8vw, 29px); display: inline-block; animation: friend-cheer .58s ease-in-out var(--cheer-delay) 2; }
+.streak-fireworks { position: absolute; width: 116%; height: 105px; left: -8%; top: -9px; overflow: visible; }
+.firework-burst { transform-box: fill-box; transform-origin: center; opacity: 0; animation: gentle-burst 1.35s ease-out var(--cheer-delay) both; }
+.firework-burst path { stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; fill: none; }
+.firework-burst circle { fill: currentColor; }
+.road-cleared .streak-celebration { top: auto; bottom: 43px; left: 22px; transform: none; width: 230px; }
+
+@keyframes friend-cheer {
+  0%,100% { transform: translateY(0) rotate(0); }
+  42% { transform: translateY(-7px) rotate(-7deg); }
+  70% { transform: translateY(-3px) rotate(6deg); }
+}
+@keyframes gentle-burst {
+  0% { opacity: 0; transform: scale(.3); }
+  24% { opacity: .8; }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes cheer-arrive {
+  from { transform: translateY(4px) scale(.93); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+.reduced .firework-burst { opacity: .45; transform: scale(.8); }
+@media (prefers-reduced-motion: reduce) {
+  .streak-celebration * { animation: none !important; }
+  .firework-burst { opacity: .45; transform: scale(.8); }
+}
+@media (max-width: 550px) {
+  .streak-celebration { width: 40%; top: 42px; left: 28%; }
+  .streak-label { padding: 2px 9px; }
+  .streak-label span { font-size: 10px; }
+  .streak-label strong { font-size: 17px; }
+}

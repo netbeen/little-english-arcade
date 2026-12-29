@@ -1,0 +1,181 @@
+import pronunciationData from './pronunciations.json';
+
+export interface Pronunciation {
+  file: string;
+  url: string;
+  source: string;
+  author: string;
+  license: string;
+  licenseUrl: string;
+  accent: string;
+  changes: string;
+}
+export const pronunciations: Record<string, Pronunciation> = pronunciationData;
+
+export interface AudioPort {
+  ready(): Promise<boolean>;
+  describeVoice(): string;
+  prompt(word: string, volume: number, slow?: boolean): Promise<boolean>;
+  speak(text: string, volume: number, slow?: boolean): Promise<boolean>;
+  effect(correct: boolean, volume: number): void;
+  stop(): void;
+}
+
+/** Human target words plus one generated spoken instruction; no runtime system TTS. */
+export class RecordedAudio implements AudioPort {
+  private context?: AudioContext;
+  private pending?: () => void;
+  private sources: (AudioBufferSourceNode | OscillatorNode)[] = [];
+  private cache = new Map<string, AudioBuffer>();
+  private generation = 0;
+
+  async ready(): Promise<boolean> {
+    this.context ??= new AudioContext();
+    if (this.context.state === 'suspended') await this.context.resume();
+    // A real decode check, before the child's session clock starts.
+    await Promise.all([this.load('map'), this.load('prompt-find')]);
+    return true;
+  }
+
+  describeVoice(): string {
+    return 'Human word recordings · Wikimedia Commons · mostly US English';
+  }
+
+  private async load(word: string): Promise<AudioBuffer> {
+    const cached = this.cache.get(word);
+    if (cached) return cached;
+    const item = pronunciations[word];
+    const file = word === 'prompt-find' ? 'prompt-find.wav' : item?.file;
+    if (!file || !this.context) throw new Error(`No verified recording for ${word}`);
+    // Keep word audio local and offline after the asset sync. No child data leaves the app.
+    const response = await fetch(`${import.meta.env.BASE_URL}audio/${file}`, {
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok || response.headers.get('content-type')?.includes('text/html'))
+      throw new Error(`Recording unavailable: ${word}`);
+    const buffer = await this.context.decodeAudioData(await response.arrayBuffer());
+    if (buffer.duration < 0.15 || buffer.duration > 8)
+      throw new Error(`Unexpected recording duration: ${word}`);
+    this.cache.set(word, buffer);
+    return buffer;
+  }
+
+  async prompt(word: string, volume: number, slow = false): Promise<boolean> {
+    this.cancelPlayback();
+    const generation = this.generation;
+    if (!this.context || !(word in pronunciations)) return false;
+    let introduction: AudioBuffer;
+    let target: AudioBuffer;
+    try {
+      // Decode both before speaking: a slow disk/network must not split the question.
+      [introduction, target] = await Promise.all([this.load('prompt-find'), this.load(word)]);
+    } catch {
+      return false;
+    }
+    if (generation !== this.generation) return false;
+    if (!(await this.play(introduction, volume, false, generation))) return false;
+    if (generation !== this.generation) return false;
+    // The intro contains a short natural pause already; avoid a second long gap.
+    return this.play(target, volume, slow, generation, 0.06);
+  }
+
+  async speak(text: string, volume: number, slow = false): Promise<boolean> {
+    this.cancelPlayback();
+    const generation = this.generation;
+    const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
+    if (!words.length || !this.context) return false;
+    for (const word of words) {
+      let buffer: AudioBuffer;
+      try {
+        buffer = await this.load(word);
+      } catch {
+        return false;
+      }
+      if (generation !== this.generation) return false;
+      const okay = await this.play(buffer, volume, slow, generation);
+      if (!okay) return false;
+    }
+    return true;
+  }
+
+  private play(
+    buffer: AudioBuffer,
+    volume: number,
+    slow: boolean,
+    generation: number,
+    leadIn?: number,
+  ): Promise<boolean> {
+    const context = this.context!;
+    return new Promise((resolve) => {
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = buffer;
+      // Do not pitch-shift consonants or stretch recordings; repeat normally for a hint.
+      source.playbackRate.value = 1;
+      gain.gain.value = volume;
+      source.connect(gain);
+      gain.connect(context.destination);
+      this.sources.push(source);
+      let settled = false;
+      const finish = (okay: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        source.onended = null;
+        this.sources = this.sources.filter((candidate) => candidate !== source);
+        this.pending = undefined;
+        source.disconnect();
+        gain.disconnect();
+        resolve(okay && generation === this.generation);
+      };
+      const timeout = setTimeout(() => finish(false), 10000);
+      this.pending = () => finish(false);
+      source.onended = () => finish(true);
+      // Short silent lead-in protects the first consonant after device wake-up.
+      source.start(context.currentTime + (leadIn ?? (slow ? 0.28 : 0.18)));
+    });
+  }
+
+  effect(correct: boolean, volume: number): void {
+    const context = this.context;
+    if (!context) return;
+    const frequencies = correct ? [523.25, 659.25, 783.99] : [261.63, 220];
+    const start = context.currentTime;
+    frequencies.forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = correct ? 'sine' : 'triangle';
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0, start + index * 0.11);
+      gain.gain.linearRampToValueAtTime(volume * 0.14, start + index * 0.11 + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + index * 0.11 + 0.18);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(start + index * 0.11);
+      oscillator.stop(start + index * 0.11 + 0.2);
+      this.sources.push(oscillator);
+      oscillator.onended = () => {
+        this.sources = this.sources.filter((node) => node !== oscillator);
+        oscillator.disconnect();
+        gain.disconnect();
+      };
+    });
+  }
+
+  private cancelPlayback(): void {
+    this.generation += 1;
+    this.pending?.();
+    this.pending = undefined;
+    this.sources.forEach((source) => {
+      try {
+        source.stop();
+      } catch {
+        /* Already ended. */
+      }
+    });
+    this.sources = [];
+  }
+  stop(): void {
+    this.cancelPlayback();
+  }
+}
