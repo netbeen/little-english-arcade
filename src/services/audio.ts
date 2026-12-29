@@ -13,6 +13,7 @@ export interface Pronunciation {
 export const pronunciations: Record<string, Pronunciation> = pronunciationData;
 
 export interface AudioPort {
+  availableWords?(): readonly string[];
   ready(): Promise<boolean>;
   describeVoice(): string;
   prompt(word: string, volume: number, slow?: boolean): Promise<boolean>;
@@ -29,17 +30,32 @@ export class RecordedAudio implements AudioPort {
   private sources: (AudioBufferSourceNode | OscillatorNode)[] = [];
   private cache = new Map<string, AudioBuffer>();
   private generation = 0;
+  private downloadedWords: string[] = [];
+  availableWords(): readonly string[] {
+    return this.downloadedWords;
+  }
 
   async ready(): Promise<boolean> {
     this.context ??= new AudioContext();
     if (this.context.state === 'suspended') await this.context.resume();
+    // The file inventory is refreshed by the resumable downloader, not assumed from source URLs.
+    const inventory = await fetch(`${import.meta.env.BASE_URL}audio/available.json`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!inventory.ok || inventory.headers.get('content-type')?.includes('text/html'))
+      throw new Error('Recording inventory unavailable');
+    const words: unknown = await inventory.json();
+    if (!Array.isArray(words) || !words.every((word) => typeof word === 'string'))
+      throw new Error('Invalid audio inventory');
+    this.downloadedWords = words.filter((word) => word in pronunciations);
     // A real decode check, before the child's session clock starts.
     await Promise.all([this.load('map'), this.load('prompt-find')]);
     return true;
   }
 
   describeVoice(): string {
-    return 'Human word recordings · Wikimedia Commons · mostly US English';
+    return 'Human word recordings · Wikimedia Commons · US, British and Australian English';
   }
 
   private async load(word: string): Promise<AudioBuffer> {

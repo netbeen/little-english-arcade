@@ -1,3 +1,4 @@
+import { allWords } from '../features/phonics/curriculum';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { RecordedAudio, pronunciations } from './audio';
 
@@ -29,6 +30,16 @@ class FakeContext {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('human recording adapter', () => {
+  it('has an attributed human recording for every curriculum word, including original WAV assets', () => {
+    for (const word of allWords) {
+      expect(pronunciations[word.text], word.text).toBeDefined();
+      expect(pronunciations[word.text].author).toBeTruthy();
+      expect(pronunciations[word.text].license).toBeTruthy();
+      expect(pronunciations[word.text].source).toMatch(/^https:\/\/commons\.wikimedia\.org\//);
+    }
+    expect(pronunciations.clap.file).toBe('clap.wav');
+    expect(pronunciations.jet.file).toBe('jet.wav');
+  });
   it('credits dog and mat as real source assets', () => {
     expect(pronunciations.dog.author).toBeTruthy();
     expect(pronunciations.mat.source).toContain('En-us-mat.ogg');
@@ -37,6 +48,12 @@ describe('human recording adapter', () => {
   it('decodes a local file, plays it and caches it', async () => {
     const fetcher = vi.fn((url: string) => {
       expect(url).toContain('/audio/');
+      if (url.endsWith('available.json'))
+        return Promise.resolve(
+          new Response(JSON.stringify(['map', 'dog']), {
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
       return Promise.resolve(
         new Response(new ArrayBuffer(8), { headers: { 'content-type': 'audio/ogg' } }),
       );
@@ -46,13 +63,17 @@ describe('human recording adapter', () => {
     const audio = new RecordedAudio();
     expect(await audio.ready()).toBe(true);
     expect(await audio.speak('map', 0.65)).toBe(true);
-    expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(fetcher.mock.calls[0][0]).toBe('/audio/map.ogg');
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher.mock.calls[1][0]).toBe('/audio/map.ogg');
   });
   it('preloads the intro and target, then plays a complete spoken question', async () => {
-    const fetcher = vi.fn(() =>
+    const fetcher = vi.fn((url: string) =>
       Promise.resolve(
-        new Response(new ArrayBuffer(8), { headers: { 'content-type': 'audio/ogg' } }),
+        url.endsWith('available.json')
+          ? new Response(JSON.stringify(['map', 'dog']), {
+              headers: { 'content-type': 'application/json' },
+            })
+          : new Response(new ArrayBuffer(8), { headers: { 'content-type': 'audio/ogg' } }),
       ),
     );
     vi.stubGlobal('fetch', fetcher);
@@ -60,18 +81,24 @@ describe('human recording adapter', () => {
     const audio = new RecordedAudio();
     await audio.ready();
     expect(await audio.prompt('dog', 0.65)).toBe(true);
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher).toHaveBeenCalledTimes(4);
   });
   it('does not play half a question when the target is missing', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) =>
-        Promise.resolve(
-          new Response(new ArrayBuffer(8), {
-            status: url.endsWith('dog.ogg') ? 404 : 200,
-            headers: { 'content-type': 'audio/ogg' },
-          }),
-        ),
+        url.endsWith('available.json')
+          ? Promise.resolve(
+              new Response(JSON.stringify(['map', 'dog']), {
+                headers: { 'content-type': 'application/json' },
+              }),
+            )
+          : Promise.resolve(
+              new Response(new ArrayBuffer(8), {
+                status: url.endsWith('dog.ogg') ? 404 : 200,
+                headers: { 'content-type': 'audio/ogg' },
+              }),
+            ),
       ),
     );
     vi.stubGlobal('AudioContext', FakeContext);
@@ -86,7 +113,7 @@ describe('human recording adapter', () => {
     );
     vi.stubGlobal('AudioContext', FakeContext);
     const audio = new RecordedAudio();
-    await expect(audio.ready()).rejects.toThrow('Recording unavailable');
+    await expect(audio.ready()).rejects.toThrow('Recording inventory unavailable');
     expect(await audio.speak('notaword', 0.65)).toBe(false);
   });
   it('rejects an HTML fallback page from the dev server', async () => {
@@ -97,6 +124,6 @@ describe('human recording adapter', () => {
       ),
     );
     vi.stubGlobal('AudioContext', FakeContext);
-    await expect(new RecordedAudio().ready()).rejects.toThrow('Recording unavailable');
+    await expect(new RecordedAudio().ready()).rejects.toThrow('Recording inventory unavailable');
   });
 });

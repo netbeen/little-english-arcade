@@ -49,7 +49,10 @@ export type WordStats = z.infer<typeof statsSchema>;
 export const settingsSchema = z.object({
   minutes: z.union([z.literal(3), z.literal(5), z.literal(8), z.literal(10)]),
   lesson: lessonId,
-  volume: z.number().min(0.1).max(1),
+  volume: z.number().min(0).max(1),
+  soundEffects: z.boolean().default(true),
+  music: z.boolean().default(false),
+  musicVolume: z.number().min(0).max(0.5).default(0.12),
   reduceMotion: z.boolean(),
   placement: z.boolean(),
 });
@@ -104,7 +107,16 @@ export type Phase =
 export function initialProgress(): Progress {
   return {
     version: 2,
-    settings: { minutes: 5, lesson: 1, volume: 0.65, reduceMotion: false, placement: true },
+    settings: {
+      minutes: 5,
+      lesson: 1,
+      volume: 0.65,
+      soundEffects: true,
+      music: false,
+      musicVolume: 0.12,
+      reduceMotion: false,
+      placement: true,
+    },
     calibrated: false,
     stats: {},
     events: [],

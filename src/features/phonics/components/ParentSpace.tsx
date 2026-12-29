@@ -1,7 +1,6 @@
 import { formatTime, remaining } from '../engine';
 import { pronunciations } from '../../../services/audio';
 import { useEffect, useRef, useState } from 'react';
-import { lessons } from '../curriculum';
 import type { GameController, Snapshot } from '../controller';
 import type { Settings } from '../model';
 import { readyToAdvance } from '../engine';
@@ -126,45 +125,47 @@ export function ParentSpace({
           </button>
           <div className="row">
             <div>
-              <label htmlFor="minutes">Session length</label>
+              <label htmlFor="effects">Reward and error sounds</label>
               <select
-                disabled
-                id="minutes"
-                value={draft.minutes}
-                onChange={(event) =>
-                  setDraft({ ...draft, minutes: Number(event.target.value) as Settings['minutes'] })
-                }
+                id="effects"
+                value={draft.soundEffects ? 'on' : 'off'}
+                onChange={(e) => setDraft({ ...draft, soundEffects: e.target.value === 'on' })}
               >
-                {[5].map((minutes) => (
-                  <option value={minutes} key={minutes}>
-                    {minutes} minutes
-                  </option>
-                ))}
+                <option value="on">On</option>
+                <option value="off">Off</option>
               </select>
             </div>
             <div>
-              <label htmlFor="lesson">Starting chapter</label>
+              <label htmlFor="music">Background music</label>
               <select
-                id="lesson"
-                value={draft.lesson}
-                onChange={(event) => setDraft({ ...draft, lesson: Number(event.target.value) })}
+                id="music"
+                value={draft.music ? 'on' : 'off'}
+                onChange={(e) => setDraft({ ...draft, music: e.target.value === 'on' })}
               >
-                {lessons.map((lesson) => (
-                  <option key={lesson.id} value={lesson.id}>
-                    {lesson.id + 1}. {lesson.title} · {lesson.sounds.join(' ')}
-                  </option>
-                ))}
+                <option value="off">Off</option>
+                <option value="on">Gentle music</option>
               </select>
             </div>
           </div>
+          <label htmlFor="music-volume">Music volume</label>
+          <select
+            id="music-volume"
+            value={draft.musicVolume}
+            onChange={(e) => setDraft({ ...draft, musicVolume: Number(e.target.value) })}
+          >
+            <option value={0.06}>Very quiet</option>
+            <option value={0.12}>Quiet</option>
+            <option value={0.2}>Soft</option>
+          </select>
           <div className="row">
             <div>
-              <label htmlFor="volume">Volume</label>
+              <label htmlFor="volume">Word and instruction volume</label>
               <select
                 id="volume"
                 value={draft.volume}
                 onChange={(event) => setDraft({ ...draft, volume: Number(event.target.value) })}
               >
+                <option value={0}>Muted</option>
                 <option value={0.35}>Gentle</option>
                 <option value={0.65}>Standard</option>
                 <option value={0.9}>Louder</option>
@@ -186,14 +187,15 @@ export function ParentSpace({
           </div>
           <p className="muted">
             Children can freely choose any chapter. Each authorization grants exactly five minutes
-            across all levels. Volume and animation settings do not reset the allowance.
+            across all levels. Music automatically pauses during word playback. Volume and animation
+            settings do not reset the allowance.
           </p>
           <div className="actions">
             <button
               className="primary"
               onClick={() => {
-                controller.saveSettings(draft, draft.lesson !== state.progress.settings.lesson);
-                setNote('Settings saved for the next session.');
+                controller.saveSettings(draft);
+                setNote('Sound and animation settings saved. The timer has not changed.');
               }}
             >
               Save settings

@@ -192,12 +192,17 @@ export class GameController {
     }
     if (selectingLevel) {
       if (!this.guard()) return;
-      progress = selectRound(
-        progress,
-        this.snapshot.selectedLevel,
-        this.snapshot.theme,
-        this.clock(),
-      );
+      const sameRound =
+        progress.session!.roundActive &&
+        progress.session!.points < 20 &&
+        progress.session!.lesson === this.snapshot.selectedLevel;
+      if (!sameRound)
+        progress = selectRound(
+          progress,
+          this.snapshot.selectedLevel,
+          this.snapshot.theme,
+          this.clock(),
+        );
       if (!this.commit(progress)) return;
     } else if (progress.session && !progress.session.roundActive) {
       this.update({ phase: 'levels', message: '' });
@@ -205,7 +210,9 @@ export class GameController {
     }
     if (!this.guard()) return;
     const question = this.snapshot.progress.session?.question;
-    if (!question || question.solved) this.advance();
+    const available = this.dependencies.audio.availableWords?.();
+    if (!question || question.solved || (available && !available.includes(question.target)))
+      this.advance();
     else await this.playPrompt();
   };
 
@@ -216,7 +223,21 @@ export class GameController {
       this.returnToLevels();
       return;
     }
-    const progress = nextQuestion(this.snapshot.progress, this.clock(), this.random);
+    let progress: Progress;
+    try {
+      progress = nextQuestion(
+        this.snapshot.progress,
+        this.clock(),
+        this.random,
+        this.dependencies.audio.availableWords?.(),
+      );
+    } catch {
+      this.update({
+        phase: 'levels',
+        message: 'This level is still downloading. Please choose another level.',
+      });
+      return;
+    }
     if (!this.commit(progress)) return;
     if (!progress.session?.question) {
       this.update({
@@ -298,7 +319,8 @@ export class GameController {
       return;
     const generation = ++this.generation;
     const animationDone = correct ? this.delay(DIG_CYCLE_MS) : Promise.resolve();
-    this.dependencies.audio.effect(correct, result.settings.volume);
+    if (result.settings.soundEffects)
+      this.dependencies.audio.effect(correct, result.settings.volume);
     await this.delay(430);
     if (!this.valid(generation)) return;
     let okay = false;
@@ -326,7 +348,9 @@ export class GameController {
         this.update({ phase: 'celebrating', message: 'You cleared the road! Hooray!' });
         const fireworksDone = this.delay(LEVEL_CELEBRATION_MS);
         try {
-          await this.dependencies.audio.celebrate(result.settings.volume);
+          await this.dependencies.audio.celebrate(
+            result.settings.soundEffects ? result.settings.volume : 0,
+          );
         } catch {
           /* Visual celebration still completes when a cheer asset is unavailable. */
         }
@@ -359,6 +383,22 @@ export class GameController {
       },
     );
   }
+
+  backToLevels = (): void => {
+    if (
+      this.snapshot.parentOpen ||
+      this.snapshot.blocked ||
+      this.snapshot.storageError ||
+      !this.guard()
+    )
+      return;
+    this.cancel();
+    this.update({
+      phase: 'levels',
+      selectedLevel: this.snapshot.progress.session!.lesson,
+      message: 'Choose any level. Pick the same level to continue your road.',
+    });
+  };
 
   replay = (): void => {
     if (!this.snapshot.parentOpen && ['answering', 'speaking'].includes(this.snapshot.phase))
@@ -405,13 +445,12 @@ export class GameController {
       message: '',
     });
   };
-  saveSettings = (settings: Settings, lessonChanged: boolean): void => {
+  saveSettings = (settings: Settings): void => {
     const progress = this.snapshot.progress;
     if (!this.snapshot.parentOpen || !this.snapshot.parentUnlocked) return;
     this.commit({
       ...progress,
-      settings: { ...settings, minutes: 5 },
-      calibrated: lessonChanged ? true : progress.calibrated,
+      settings: { ...settings, minutes: 5, lesson: progress.settings.lesson },
     });
   };
   verifyParent = (response: string): boolean => {
@@ -465,7 +504,15 @@ export class GameController {
     }
     if (this.snapshot.parentOpen || this.snapshot.blocked) return;
     // Native Tab/Enter behaviour remains available for the Parent Space button.
-    if (event.target instanceof HTMLElement && event.target.closest('[data-parent-trigger]'))
+    if (event.code === 'KeyL' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      if (!event.repeat) this.backToLevels();
+      return;
+    }
+    if (
+      event.target instanceof HTMLElement &&
+      event.target.closest('[data-parent-trigger], [data-game-nav]')
+    )
       return;
     if (
       !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' ', 'Escape'].includes(

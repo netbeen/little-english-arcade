@@ -1,3 +1,4 @@
+import { updateAudioInventory } from './audio-inventory.mjs';
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -35,6 +36,7 @@ try {
 } catch {
   /* First sync. */
 }
+const curatedManifest = { ...manifest };
 if (refresh || !Object.keys(manifest).length) {
   manifest = {};
   const words = allWords.map((word) => word.text);
@@ -56,7 +58,8 @@ if (refresh || !Object.keys(manifest).length) {
         .filter((page) => page?.imageinfo?.length);
       const page = candidates[0];
       if (!page) {
-        console.warn(`Missing recording: ${word}`);
+        if (curatedManifest[word]) manifest[word] = curatedManifest[word];
+        else console.warn(`Missing recording: ${word}`);
         continue;
       }
       const info = page.imageinfo[0];
@@ -67,7 +70,10 @@ if (refresh || !Object.keys(manifest).length) {
         continue;
       }
       const authorHtml = metadata.Artist?.value ?? '';
-      const author = authorHtml.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&');
+      const author =
+        authorHtml.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&') ||
+        curatedManifest[word]?.author ||
+        '';
       manifest[word] = {
         file: `${word}.ogg`,
         url: info.url,
@@ -107,7 +113,10 @@ async function worker() {
     const [word, item] = entries[position++];
     const destination = resolve(directory, item.file);
     try {
-      await access(destination);
+      const existing = await readFile(destination);
+      const signature = item.file.endsWith('.wav') ? 'RIFF' : 'OggS';
+      if (existing.length < 1000 || existing.subarray(0, 4).toString() !== signature)
+        throw new Error('Invalid cached recording');
       continue;
     } catch {
       /* Download missing originals only. */
@@ -115,16 +124,23 @@ async function worker() {
     try {
       const response = await request(item.url);
       const bytes = Buffer.from(await response.arrayBuffer());
-      if (bytes.length < 1000 || bytes.subarray(0, 4).toString() !== 'OggS')
-        throw new Error('Not an Ogg recording');
+      const signature = item.file.endsWith('.wav') ? 'RIFF' : 'OggS';
+      if (bytes.length < 1000 || bytes.subarray(0, 4).toString() !== signature)
+        throw new Error('Not a valid recording for its declared format');
       await writeFile(destination, bytes);
-      await pause(1600);
+      await updateAudioInventory(root);
+      console.log(
+        `Downloaded ${word} (${bytes.length} bytes); checked ${position}/${entries.length}.`,
+      );
+      await pause(6000);
     } catch (error) {
       failures++;
       console.error(`Download failed: ${word}: ${error.message}`);
     }
   }
 }
+await updateAudioInventory(root);
 await worker();
+await updateAudioInventory(root);
 console.log(`Recordings: ${entries.length}/${allWords.length}. Download failures: ${failures}.`);
 if (failures) process.exitCode = 1;

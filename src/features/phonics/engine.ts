@@ -88,10 +88,14 @@ export function chooseQuestion(
   stats: Record<string, WordStats>,
   recent: string[],
   random: RandomSource = Math.random,
+  availableWords?: readonly string[],
 ): Question {
+  const available = (word: string) =>
+    word in recordingManifest && (!availableWords || availableWords.includes(word));
   const draw = random();
   let mode: QuestionMode = draw < 0.5 ? 'practice' : draw < 0.8 ? 'review' : 'transfer';
-  const words = lessons[level].words.filter((word) => word.text in recordingManifest);
+  const words = lessons[level].words.filter((word) => available(word.text));
+  if (!words.length) throw new Error('This level has no downloaded word recordings yet.');
   const unseen = words.filter((word) => !stats[word.text]?.introduced);
   const introduced = words.length - unseen.length;
   let pool;
@@ -101,8 +105,7 @@ export function chooseQuestion(
     pool = unseen;
   } else if (mode === 'review') {
     pool = allWords.filter(
-      (word) =>
-        word.lesson < level && stats[word.text]?.introduced && word.text in recordingManifest,
+      (word) => word.lesson < level && stats[word.text]?.introduced && available(word.text),
     );
   } else if (mode === 'transfer') {
     pool = unseen;
@@ -175,6 +178,7 @@ export function nextQuestion(
   progress: Progress,
   now: number,
   random: RandomSource = Math.random,
+  availableWords?: readonly string[],
 ): Progress {
   const session = progress.session;
   if (!session || session.finished) return progress;
@@ -201,7 +205,13 @@ export function nextQuestion(
       solved: false,
     };
   } else {
-    next.question = chooseQuestion(next.lesson, progress.stats, next.recent, random);
+    next.question = chooseQuestion(
+      next.lesson,
+      progress.stats,
+      next.recent,
+      random,
+      availableWords,
+    );
     next.recent = [...next.recent, next.question.target].slice(-3);
   }
   return { ...progress, calibrated, settings, session: next };

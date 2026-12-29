@@ -5,6 +5,8 @@
   "type": "module",
   "description": "A keyboard-first English learning arcade for young children.",
   "scripts": {
+    "audio:inventory": "node scripts/audio-inventory.mjs",
+    "prebuild": "npm run audio:inventory",
     "audio:sync": "node scripts/sync-audio.mjs",
     "audio:check": "node scripts/check-audio.mjs",
     "dev": "vite --host 127.0.0.1",

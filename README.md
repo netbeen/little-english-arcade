@@ -4,15 +4,15 @@ Small games, big English adventures. A keyboard-first English-learning playgroun
 
 ### First game: Phonics Construction Crew
 
-Listen to a recorded word, choose its spelling with Left/Right, then press Enter. Each correct answer gives the digger one scoop: lower the bucket, lift the soil, turn, and tip it into a trailer. The pile visibly shrinks. **Twenty scoops clear a road**, followed by a delivery-truck celebration.
+Listen to a recorded word, choose its spelling with Left/Right, then press Enter. Each correct answer gives the digger one scoop: lower the bucket, lift the soil, turn, and tip it into a trailer. The pile visibly shrinks. **Twenty scoops clear a road**. Completion is explicitly sequenced: the last scoop finishes, full-viewport fireworks and cheering play, the overlay closes, the delivery truck drives through, and then level selection returns. The truck does not move during the fireworks interlude. Celebrations respect reduced-motion settings.
 
 - Entire game and parent interface in English.
 - Five vehicle themes, independent of learning difficulty.
-- Freely choose any of the eighteen cumulative practice chapters, inspired by part of the Floppy’s Phonics progression. Complete 20 question slots (retries allowed), enjoy the cheer and celebration, then choose the next level.
+- Freely choose any of the eighteen cumulative practice chapters, inspired by part of the Floppy’s Phonics progression. All cards expand naturally with document scrolling; there is no nested scrolling panel. Complete 20 question slots (retries allowed), enjoy the cheer and celebration, then choose the next level.
 - Demonstrations, cumulative review and unseen-word transfer within the selected level; no forced age-based unlocking.
-- A fixed five-minute parent-controlled allowance across levels. Time remaining is shown only in Parent Space, not as a child-facing race. Reloads, pauses, celebrations and level selection do not extend it.
+- A fixed five-minute parent-controlled allowance across levels. The right-hand countdown shows the child how much playtime is left; it is not a per-level race. Reloads, pauses, celebrations and level selection do not extend it.
 - **Streak cheer:** two or more independent first-try correct answers show “Great streak! ×N”, cheering animal friends and gentle fireworks. At most six friends/bursts appear at once; the numeric streak remains exact. Wrong answers reset the streak, while replays and pauses do not. Assisted demonstrations are neutral and retries never rebuild a streak. Rewards never add scoops, time or learning credit; reduced-motion settings keep a static badge.
-- Multiplication + addition − subtraction parent gate, progress export and reduced motion. After expiry, solving a fresh challenge enables the next five minutes and preserves the unfinished level.
+- Multiplication + addition − subtraction parent gate, separate word/reward/music controls, progress export and reduced motion. Parents do not select a starting chapter; children select it themselves. Background music is generated gently in Web Audio and pauses during word playback. After expiry, solving a fresh challenge enables the next five minutes and preserves the unfinished level.
 - No child account, microphone, ads, ranking or analytics.
 
 ### Requirements and quick start
@@ -31,16 +31,17 @@ The source host may rate-limit downloads. The sync command honours Retry-After a
 
 ### Controls
 
-| Key                      | Action                             |
-| ------------------------ | ---------------------------------- |
-| Left / Right             | Choose a vehicle or a word         |
-| Enter                    | Start, confirm or resume           |
-| Space                    | Hear the current word again        |
-| Escape                   | Quiet moment; countdown continues  |
-| Ctrl/Command + Shift + P | Parent Space                       |
-| Tab                      | Normal accessible focus navigation |
+| Key                      | Action                                                                                          |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| Left / Right             | Choose a vehicle or a word                                                                      |
+| Enter                    | Start, confirm or resume                                                                        |
+| L                        | Back to levels; same level resumes, a different level starts a new road; allowance never resets |
+| Space                    | Hear the current word again                                                                     |
+| Escape                   | Quiet moment; countdown continues                                                               |
+| Ctrl/Command + Shift + P | Parent Space                                                                                    |
+| Tab                      | Normal accessible focus navigation                                                              |
 
-Before first play, open Parent Space and use **Test sound: dog / mat / map**. These are human dictionary recordings at their original speed. They are mostly US English, with a few UK recordings where needed. They are not studio-recorded phonics lessons; a parent's listening review is still valuable. Hints show spelling groups, not IPA or invented letter-name audio.
+Before first play, open Parent Space and use **Test sound: dog / mat / map**. These are human dictionary recordings at their original speed. They are mostly US English, with some British and Australian recordings where needed. Original `.ogg` and `.wav` files are retained without converting synthetic speech into purported human recordings. They are not studio-recorded phonics lessons; a parent's listening review is still valuable. Hints show spelling groups, not IPA or invented letter-name audio.
 
 Each prompt is a complete listening turn: **“Can you help me find…” + the recorded word**. The short instruction is generated speech; target words remain the credited human recordings. Both parts are decoded before playback and answers stay locked until the full question ends. Space replays the question; a correct-answer recap reads only the word. Keep `public/audio/prompt-find.wav` under version control: its source link may expire and is provenance, not a runtime dependency.
 

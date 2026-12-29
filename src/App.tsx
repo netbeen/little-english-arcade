@@ -1,4 +1,6 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore, useMemo, type CSSProperties } from 'react';
+import { GentleMusic } from './services/music';
+import { formatTime, remaining } from './features/phonics/engine';
 import type { GameController } from './features/phonics/controller';
 import { GameScene } from './features/phonics/components/GameScene';
 import { GamePanel, LearningSidebar } from './features/phonics/components/GamePanel';
@@ -10,6 +12,27 @@ export function App({ controller }: { controller: GameController }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   useEffect(() => controller.connect(), [controller]);
   const session = state.progress.session;
+  const hasTime = Boolean(session && !session.finished);
+  const music = useMemo(() => new GentleMusic(), []);
+  useEffect(() => {
+    music.set(
+      state.progress.settings.music &&
+        hasTime &&
+        !state.parentOpen &&
+        ['answering', 'levels', 'driving'].includes(state.phase),
+      state.progress.settings.musicVolume,
+    );
+  }, [
+    music,
+    state.phase,
+    state.parentOpen,
+    state.progress.settings.music,
+    state.progress.settings.musicVolume,
+    hasTime,
+  ]);
+  useEffect(() => () => music.stop(), [music]);
+  const timeLeft = session ? remaining(session, state.now) : 300000;
+  const warning = Boolean(session && !session.finished && timeLeft <= 30000);
   return (
     <div className={`app ${state.progress.settings.reduceMotion ? 'reduced' : ''}`}>
       <header className="header">
@@ -27,6 +50,16 @@ export function App({ controller }: { controller: GameController }) {
         >
           Parent Space
         </button>
+        <div className={`timer ${warning ? 'warning' : ''}`} aria-label="Time left to play">
+          <div
+            className="clock-ring"
+            style={{ '--left': `${(timeLeft / 300000) * 100}%` } as CSSProperties}
+          />
+          <div>
+            <strong data-testid="timer">{formatTime(timeLeft)}</strong>
+            <small>{session?.finished ? 'Ask a grown-up' : 'Time left to play'}</small>
+          </div>
+        </div>
       </header>
       <div className="layout">
         <LearningSidebar state={state} />
@@ -64,6 +97,11 @@ export function App({ controller }: { controller: GameController }) {
         <span>
           <kbd>Esc</kbd> quiet moment
         </span>
+        {session && !session.finished && (
+          <button className="levels-nav" data-game-nav onClick={controller.backToLevels}>
+            <kbd>L</kbd> Back to levels
+          </button>
+        )}
         <span className="quiet">No rush · No rankings · No microphone</span>
       </footer>
       {state.phase === 'celebrating' && !state.parentOpen && (

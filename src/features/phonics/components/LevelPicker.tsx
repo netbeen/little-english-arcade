@@ -18,6 +18,7 @@ export function LevelPicker({
     <div className="level-picker">
       <span className="mode-pill">YOUR NEXT ADVENTURE</span>
       <h2>Choose a level!</h2>
+      {state.message && <p role="status">{state.message}</p>}
       <p>Every level has 20 helpful jobs. Pick any adventure you like.</p>
       <div ref={grid} className="level-grid" role="group" aria-label="Choose a level">
         {lessons.map((lesson) => (

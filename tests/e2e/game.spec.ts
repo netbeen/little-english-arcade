@@ -1,3 +1,4 @@
+import { allWords } from '../../src/features/phonics/curriculum';
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEY } from '../../src/services/storage';
 import { initialProgress } from '../../src/features/phonics/model';
@@ -7,6 +8,13 @@ async function mockSpeech(page: Page, fail = false) {
   await page.route('**/audio/*', async (route) => {
     if (fail) {
       await route.fulfill({ status: 404, body: 'missing' });
+      return;
+    }
+    if (route.request().url().includes('available.json')) {
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify(allWords.map((word) => word.text)),
+      });
       return;
     }
     // Valid small PCM WAV fixture; exercises real Web Audio decoding, no fake production switch.
@@ -145,7 +153,13 @@ test('parent dialog is keyboard accessible and changes affect next session only'
   const numbers = challenge.match(/\d+/g)!.map(Number);
   await page.getByLabel(challenge).fill(String(numbers[0] * numbers[1] + numbers[2] - numbers[3]));
   await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Starting chapter')).toHaveCount(0);
+  await page.getByLabel('Background music', { exact: true }).selectOption('on');
+  await page.getByLabel('Reward and error sounds').selectOption('off');
+  await page.getByLabel('Music volume').selectOption('0.06');
   await page.getByRole('button', { name: 'Save settings' }).click();
+  expect((await saved(page)).settings.music).toBe(true);
+  expect((await saved(page)).settings.soundEffects).toBe(false);
   expect((await saved(page)).session!.endAt).toBe(deadline);
   await expect(page.getByRole('button', { name: 'Authorize next 5 minutes' })).toBeDisabled();
   await page.getByRole('button', { name: 'Back to game' }).click();
@@ -328,6 +342,37 @@ test('level picker expands all cards and uses document scrolling only', async ({
   expect(await grid.evaluate((node) => node.scrollTop)).toBe(0);
 });
 
+test('child can return to level selection and resume or switch without extra time', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const before = await saved(page);
+  await choose(page, before.session!.question!.target);
+  await expect(page.locator('[data-phase="reward"]')).toBeVisible();
+  await page.keyboard.press('l');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  expect((await saved(page)).session!.points).toBe(1);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  expect((await saved(page)).session!.points).toBe(1);
+  await page.keyboard.press('l');
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const switched = await saved(page);
+  expect(switched.session!.lesson).toBe(before.session!.lesson + 1);
+  expect(switched.session!.points).toBe(0);
+  expect(switched.session!.endAt).toBe(before.session!.endAt);
+  await page.getByRole('button', { name: 'L Back to levels' }).click();
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+});
+
 test('timer and answer cards fit a small laptop viewport', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/');
@@ -343,5 +388,6 @@ test('timer and answer cards fit a small laptop viewport', async ({ page }) => {
     }),
   );
   expect(fits).toBe(true);
-  await expect(page.getByTestId('timer')).toHaveCount(0);
+  await expect(page.getByTestId('timer')).toBeVisible();
+  await expect(page.getByTestId('timer')).toHaveText(/^04:\d{2}$/);
 });
