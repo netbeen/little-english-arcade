@@ -25,6 +25,8 @@ Listen to a recorded word, choose its spelling with Left/Right, then press Enter
 
 **Node.js 24 or newer**. The repository includes `.nvmrc` and `.node-version`.
 
+Use the standard `npm` CLI. The project `.npmrc` selects the public npm registry (`https://registry.npmjs.org/`) instead of inheriting a global private registry such as bnpm. CI also sets `npm_config_registry=https://registry.npmjs.org/` for all npm/npx commands. If your shell overrides the registry, use `npm_config_registry=https://registry.npmjs.org/ npm ci` locally; no global npm configuration changes are needed.
+
 1. Run `nvm use` if you use nvm.
 2. Run `npm ci`.
 3. Run `npm run audio:check` to verify the required, versioned audio assets.
