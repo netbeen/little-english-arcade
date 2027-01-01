@@ -1,11 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { themes } from './curriculum';
-import { castleProgress, fireProgress, missionFor, rewardMessage } from './missions';
+import {
+  bomberProgress,
+  castleProgress,
+  fireProgress,
+  missionFor,
+  rewardMessage,
+} from './missions';
 
 describe('vehicle-specific missions', () => {
-  it('offers only digger, fire engine and tank with stable saved IDs', () => {
-    expect(themes.map((theme) => theme.id)).toEqual(['digger', 'fire', 'tank']);
-    expect(themes.map((theme) => theme.value)).toEqual([0, 1, 4]);
+  it('offers four vehicles with stable saved IDs and a new bomber ID', () => {
+    expect(themes.map((theme) => theme.id)).toEqual(['digger', 'fire', 'tank', 'bomber']);
+    expect(themes.map((theme) => theme.value)).toEqual([0, 1, 4, 5]);
+  });
+  it('shrinks the house once per drop and removes it only on the twentieth drop', () => {
+    for (let drops = 0; drops <= 20; drops++) {
+      const house = bomberProgress(drops);
+      expect(house.drops).toBe(drops);
+      expect(house.remaining).toBe(20 - drops);
+      expect(house.height).toBeCloseTo(145 - drops * 7.25);
+      expect(house.complete).toBe(drops === 20);
+    }
+    expect(bomberProgress(-2).drops).toBe(0);
+    expect(bomberProgress(25)).toEqual({ drops: 20, remaining: 0, height: 0, complete: true });
+    expect(bomberProgress(19.9).complete).toBe(false);
+  });
+  it('uses bomber-specific rewards and completion throughout the mission', () => {
+    expect(missionFor(5).bomber).toBe(true);
+    expect(missionFor(5).fire).toBe(false);
+    expect(missionFor(5).castle).toBe(false);
+    expect(missionFor(5).unit).toBe('drops');
+    expect(rewardMessage(5, 1)).toBe('Drop 1 of 20. The house is crumbling!');
+    expect(rewardMessage(5, 19)).toBe('Drop 19 of 20. The house is crumbling!');
+    expect(rewardMessage(5, 20)).toBe('House defeated!');
+    expect(missionFor(5).celebration).toBe('You defeated the enemy house!');
+    expect(missionFor(5).finaleTitle).toBe('Victory! Our blue plane is flying home!');
   });
   it('removes exactly one block per hit and keeps twenty hits bounded', () => {
     for (let hits = 0; hits <= 20; hits++) {

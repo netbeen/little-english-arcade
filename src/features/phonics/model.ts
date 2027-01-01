@@ -65,12 +65,12 @@ export const sessionSchema = z
     lastAt: nonNegative,
     duration: z.number().positive().max(600000),
     lesson: lessonId,
-    // Preserve legacy tank ID 4; removed truck/plane saves continue as digger.
+    // Preserve legacy tank ID 4; new bomber uses 5, removed truck/plane saves stay digger.
     theme: z
       .number()
       .int()
       .min(0)
-      .max(4)
+      .max(5)
       .transform((value) => (value === 2 || value === 3 ? 0 : value)),
     points: nonNegative,
     // Defaults preserve existing v2 saves created before streak rewards were added.

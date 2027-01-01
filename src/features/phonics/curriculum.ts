@@ -204,6 +204,13 @@ export const themes = [
     icon: '🛡️',
     mission: 'Hit the enemy castle. Complete 20 hits!',
   },
+  {
+    value: 5,
+    id: 'bomber',
+    name: 'Bomber',
+    icon: '✈️',
+    mission: 'Bomb the enemy house. Complete 20 drops!',
+  },
 ] as const;
 export type ThemeId = (typeof themes)[number]['id'];
 

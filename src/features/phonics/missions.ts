@@ -4,9 +4,24 @@ import { constructionProgress } from './construction';
 export function missionFor(theme: number) {
   const castle = theme === 4;
   const fire = theme === 1;
+  const bomber = theme === 5;
+  if (bomber)
+    return {
+      castle,
+      fire,
+      bomber,
+      tag: 'BOMBER CHALLENGE',
+      unit: 'drops',
+      instruction: 'Bomb the enemy house. Complete 20 drops!',
+      complete: 'House defeated!',
+      celebration: 'You defeated the enemy house!',
+      finaleTitle: 'Victory! Our blue plane is flying home!',
+      finale: 'The house is gone. Our blue plane is heading home!',
+    };
   return {
     castle,
     fire,
+    bomber,
     tag: fire ? 'FIRE RESCUE' : castle ? 'CASTLE CHALLENGE' : 'ROAD RESCUE',
     unit: fire ? 'sprays' : castle ? 'hits' : 'scoops',
     instruction: fire
@@ -37,10 +52,22 @@ export function rewardMessage(theme: number, points: number): string {
   const mission = missionFor(theme);
   const progress = constructionProgress(points);
   if (progress.complete) return mission.complete;
+  if (mission.bomber) return `Drop ${progress.scoops} of 20. The house is crumbling!`;
   if (mission.fire) return `Spray ${progress.scoops} of 20. The fire is getting smaller!`;
   return mission.castle
     ? `Hit ${progress.scoops} of 20. The castle is crumbling!`
     : `Scoop ${progress.scoops} of 20. A little less mud!`;
+}
+
+/** One correct answer removes one twentieth of the single-storey house. */
+export function bomberProgress(drops: number) {
+  const completed = Math.max(0, Math.min(20, Math.floor(drops)));
+  return {
+    drops: completed,
+    remaining: 20 - completed,
+    height: (145 * (20 - completed)) / 20,
+    complete: completed === 20,
+  };
 }
 
 /** Exactly twenty masonry blocks; remove one from the top down per correct answer. */

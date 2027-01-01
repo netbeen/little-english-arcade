@@ -28,8 +28,8 @@ describe('local record boundary', () => {
     repository.save(initialProgress());
     expect(repository.load()).toEqual({ progress: initialProgress() });
   });
-  it.each([2, 3, 4])(
-    'keeps legacy theme %s save progress and deadline without reindexing tank',
+  it.each([2, 3, 4, 5])(
+    'keeps theme %s save progress and deadline with stable tank and bomber IDs',
     (theme) => {
       const storage = memoryStorage();
       const progress = beginSession(initialProgress(), theme, 1000, 'legacy');
@@ -37,7 +37,7 @@ describe('local record boundary', () => {
       storage.setItem(STORAGE_KEY, JSON.stringify(progress));
       const loaded = new LocalProgressRepository(storage).load();
       expect(loaded.error).toBeUndefined();
-      expect(loaded.progress.session!.theme).toBe(theme === 4 ? 4 : 0);
+      expect(loaded.progress.session!.theme).toBe(theme >= 4 ? theme : 0);
       expect(loaded.progress.session!.points).toBe(7);
       expect(loaded.progress.session!.endAt).toBe(301000);
     },

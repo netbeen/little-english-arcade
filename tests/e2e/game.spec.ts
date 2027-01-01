@@ -382,16 +382,17 @@ test('child can return to level selection and resume or switch without extra tim
   await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
 });
 
-test('only three helpers are selectable, tank previews and fires exactly once after a correct answer', async ({
+test('four helpers are selectable, tank previews and fires exactly once after a correct answer', async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   const helpers = page.getByRole('group', { name: 'Choose a vehicle' });
-  await expect(helpers.getByRole('button')).toHaveCount(3);
+  await expect(helpers.getByRole('button')).toHaveCount(4);
   await expect(helpers.getByRole('button', { name: 'Truck', exact: true })).toHaveCount(0);
   await expect(helpers.getByRole('button', { name: 'Plane', exact: true })).toHaveCount(0);
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(helpers.getByRole('button', { name: 'Tank', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -429,6 +430,7 @@ test('tank hit twenty leaves rubble, celebrates first, then drives the tank and 
 }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
@@ -485,6 +487,7 @@ test('changing helper on a saved home screen applies to the same level without l
   await page.reload();
   await expect(page.getByRole('button', { name: 'Enter Choose an English level' })).toBeVisible();
   await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
   await expect(page.getByTestId('tank-mission')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
@@ -502,6 +505,7 @@ test('reduced motion keeps tank progress visible without firing movement', async
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
@@ -661,7 +665,7 @@ test('vehicle selection always precedes level selection and a child can change b
   await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-phase="answering"]')).toBeVisible();
-  expect((await saved(page)).session!.theme).toBe(0);
+  expect((await saved(page)).session!.theme).toBe(5);
   expect((await saved(page)).session!.question).toEqual(before.session!.question);
   expect((await saved(page)).session!.endAt).toBe(deadline);
 });
@@ -777,4 +781,101 @@ test('timer and answer cards fit a small laptop viewport', async ({ page }) => {
   expect(fits).toBe(true);
   await expect(page.getByTestId('timer')).toBeVisible();
   await expect(page.getByTestId('timer')).toHaveText(/^04:\d{2}$/);
+});
+
+test('blue bomber drops once per correct answer, resumes and defeats the house after twenty drops', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  await page.keyboard.press('ArrowLeft');
+  const helpers = page.getByRole('group', { name: 'Choose a vehicle' });
+  await expect(helpers.getByRole('button', { name: 'Bomber', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByTestId('bomber-mission')).toBeVisible();
+  await expect(page.getByTestId('blue-bomber')).toBeVisible();
+  await expect(page.getByTestId('house-roof')).toHaveAttribute('fill', '#484b52');
+  await expect(page.getByTestId('house-roof')).toHaveAttribute('d', 'M612 249L725 192 838 249Z');
+  await expect(page.getByTestId('house-body')).toHaveAttribute('fill', '#17191e');
+  await expect(page.getByTestId('house-door')).toHaveAttribute('fill', '#f0efea');
+  await expect(page.getByTestId('house-window')).toHaveCount(2);
+  await expect(page.getByTestId('house-boomerang')).toHaveAttribute('fill', '#fff');
+  await page.screenshot({ path: 'test-results/bomber-preview.png', fullPage: true });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('selected-vehicle')).toHaveText('Your vehicle: Bomber');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  const before = await saved(page);
+  expect(before.session!.theme).toBe(5);
+  const q = before.session!.question!;
+  await choose(page, q.options.find((word) => word !== q.target)!);
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await expect(page.getByTestId('enemy-house')).toHaveAttribute('data-remaining', '20');
+  await expect(page.getByTestId('bomber-bomb')).toHaveCount(0);
+  await choose(page, q.target);
+  await expect(page.locator('[data-phase="reward"]')).toBeVisible();
+  await expect(page.getByTestId('bomber-bomb')).toHaveCount(1);
+  expect(
+    await page.getByTestId('bomber-bomb').evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('bomber-drop');
+  await expect(page.getByTestId('enemy-house')).toHaveAttribute('data-remaining', '19');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('bomber-mission')).toBeVisible();
+  expect((await saved(page)).session!.theme).toBe(5);
+  await expect(page.getByTestId('enemy-house')).toHaveAttribute('data-remaining', '19');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('selected-vehicle')).toHaveText('Your vehicle: Bomber');
+  await page.keyboard.press('Enter');
+  for (let drops = 2; drops <= 20; drops++) {
+    await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+    await choose(page, (await saved(page)).session!.question!.target);
+    await expect(page.locator('[data-phase="reward"]')).toBeVisible();
+    await expect(page.getByTestId('bomber-bomb')).toHaveCount(1);
+    await expect(page.getByTestId('enemy-house')).toHaveAttribute(
+      'data-remaining',
+      String(20 - drops),
+    );
+    expect((await saved(page)).session!.points).toBe(drops);
+    if (drops < 20) await expect(page.getByTestId('house-building')).toHaveCount(1);
+  }
+  await expect(page.getByTestId('house-building')).toHaveCount(0);
+  await expect(page.getByTestId('level-celebration')).toBeVisible();
+  await expect(page.getByTestId('level-celebration')).toContainText(
+    'You defeated the enemy house!',
+  );
+  await expect(page.locator('[data-phase="driving"]')).toBeVisible();
+  await expect(page.getByTestId('level-celebration')).toHaveCount(0);
+  expect(
+    await page.getByTestId('blue-bomber').evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('bomber-fly-home');
+  await expect(page.getByRole('heading', { name: 'Pick your helper. Let’s go!' })).toBeVisible();
+  expect((await saved(page)).session!.endAt).toBe(before.session!.endAt);
+  expect((await saved(page)).session!.roundsCompleted).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('bomber stays usable on mobile with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Bomber', exact: true }).click();
+  await expect(page.getByTestId('bomber-mission')).toBeVisible();
+  expect(
+    await page.locator('.bomber-hover').evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe('none');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.screenshot({ path: 'test-results/bomber-mobile.png', fullPage: true });
+  await page.getByRole('button', { name: 'Enter Choose an English level' }).click();
+  await expect(page.getByRole('heading', { name: 'Choose a level!' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-phase="answering"]')).toBeVisible();
+  await choose(page, (await saved(page)).session!.question!.target);
+  await expect(page.getByTestId('enemy-house')).toHaveAttribute('data-remaining', '19');
 });

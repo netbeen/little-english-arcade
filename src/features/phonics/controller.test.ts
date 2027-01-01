@@ -88,7 +88,7 @@ describe('controller async contracts', () => {
     expect(controller.getSnapshot().phase).toBe('home');
     controller.backToLevels();
     expect(controller.getSnapshot().phase).toBe('home');
-    controller.selectTheme(-1);
+    controller.selectTheme(-2);
     await controller.start();
     expect(controller.getSnapshot().phase).toBe('levels');
     expect(controller.getSnapshot().progress.session!.question).toEqual(before.question);
@@ -136,10 +136,12 @@ describe('controller async contracts', () => {
       expect(controller.getSnapshot().progress.session!.points).toBe(0);
     }
   });
-  it('cycles three selectable helpers and applies tank when resuming without resetting time', async () => {
+  it('cycles four selectable helpers and applies tank when resuming without resetting time', async () => {
     const { controller, repository, audio } = setup();
-    controller.selectTheme(-1);
+    controller.selectTheme(-2);
     expect(controller.getSnapshot().theme).toBe(4);
+    controller.selectTheme(1);
+    expect(controller.getSnapshot().theme).toBe(5);
     controller.selectTheme(1);
     expect(controller.getSnapshot().theme).toBe(0);
     await startRound(controller);
@@ -147,7 +149,7 @@ describe('controller async contracts', () => {
     const original = structuredClone(controller.getSnapshot().progress.session!);
     repository.progress.session!.points = 7;
     const resumed = new GameController({ repository, audio, now: () => 2000 });
-    resumed.selectTheme(-1);
+    resumed.selectTheme(-2);
     await resumed.start();
     expect(resumed.getSnapshot().phase).toBe('levels');
     await resumed.start();

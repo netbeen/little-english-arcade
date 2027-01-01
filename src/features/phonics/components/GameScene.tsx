@@ -3,6 +3,7 @@ import { constructionProgress, pileDimensions } from '../construction';
 import { StreakCelebration } from './StreakCelebration';
 import { FireMission } from './FireMission';
 import { TankMission } from './TankMission';
+import { BomberMission } from './BomberMission';
 import { themes, type ThemeId } from '../curriculum';
 
 function Wheels({ positions }: { positions: number[] }) {
@@ -221,6 +222,15 @@ export const GameScene = memo(function GameScene({
   const shown = constructionProgress(displayedPoints);
   const dimensions = pileDimensions(shown.remaining);
   const roadClear = progress.complete && displayedPoints === points;
+  if (vehicle.id === 'bomber')
+    return (
+      <BomberMission
+        points={points}
+        rewarding={rewarding}
+        driving={driving}
+        streak={celebratingStreak}
+      />
+    );
   if (vehicle.id === 'fire')
     return (
       <FireMission

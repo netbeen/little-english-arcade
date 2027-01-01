@@ -37,7 +37,7 @@ export function GamePanel({ state, controller }: { state: Snapshot; controller: 
     return (
       <>
         <span className="mode-pill">
-          {mission.fire ? 'FIRE OUT' : mission.castle ? 'VICTORY' : 'ROAD OPEN'}
+          {mission.fire ? 'FIRE OUT' : mission.castle || mission.bomber ? 'VICTORY' : 'ROAD OPEN'}
         </span>
         <h2>{mission.finaleTitle}</h2>
         <p>{mission.finale}</p>
